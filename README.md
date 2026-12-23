@@ -43,6 +43,11 @@ Visit [http://localhost:3000](http://localhost:3000) and drop your Spotify `.zip
 | `GEMINI_API_KEY` | No | — |
 | `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` |
 
+## To-Do
+
+- [ ] **In-app song previews:** Play 30s song previews throughout the app (leaderboards, cards, and entity drawer), not just in the Highlight Reel.
+- [ ] **Highlighted AI answers:** Format text-heavy AI responses with semantic highlights (e.g., red for drops like `-25%`, green for positive stats) plus bold, italics, and underlining for faster scanning.
+
 ## Scripts
 
 `npm run dev` · `npm run build` · `npm run typecheck`
