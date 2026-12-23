@@ -70,6 +70,35 @@ export interface MonthlyPoint {
   plays: number;
   topArtist: string;
   topArtistMs: number;
+  topTrack?: string;
+  topTrackArtist?: string;
+}
+
+export interface AlbumRankItem {
+  album: string;
+  artist: string;
+  ms: number;
+  plays: number;
+  topTrackKey: string;
+  topTrackName: string;
+}
+
+export interface HighestMinuteDay {
+  date: string;
+  ms: number;
+  plays: number;
+  topTrack: string;
+  topArtist: string;
+}
+
+export interface FlashObsessionItem {
+  key: string;
+  name: string;
+  artist: string;
+  peakWeek: string;
+  peakWeekPlays: number;
+  totalPlays: number;
+  sharePct: number;
 }
 
 export interface CountryStat {
@@ -187,6 +216,9 @@ export interface SummarySlice {
   kpis: SliceKpis;
   topArtists: ArtistRankItem[];
   topTracks: TrackRankItem[];
+  topAlbums: AlbumRankItem[];
+  highestMinuteDay: HighestMinuteDay | null;
+  flashObsessions: FlashObsessionItem[];
   monthlyTimeline: MonthlyPoint[];
   countries: CountryStat[];
   platforms: PlatformStat[];
@@ -317,7 +349,7 @@ export interface ExcludedTrackEntry {
 }
 
 export interface UserListeningSummaryV1 {
-  schemaVersion: 3;
+  schemaVersion: 4;
   generatedAt: string;
   isDemo: boolean;
   sourceName: string;
@@ -347,6 +379,8 @@ export type ActiveTab =
   | "timeline"
   | "deep-cuts"
   | "ai-studio";
+
+export type ViewMode = "simple" | "deep";
 
 export type SelectedEntity =
   | { kind: "artist"; key: string }

@@ -26,7 +26,7 @@ import type {
   WrappedRankEntry,
   WrappedYearData,
 } from "@/types/deepCuts";
-import type { SelectedEntity } from "@/types/summary";
+import type { SelectedEntity, ViewMode } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
@@ -40,6 +40,8 @@ interface SkipsReleasesSectionProps {
   wrappedBlindSpot: Record<string, WrappedYearData>;
   years: string[];
   selectedYear: string;
+  part?: "all" | "wrapped" | "skips";
+  viewMode?: ViewMode;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
@@ -57,6 +59,8 @@ export function SkipsReleasesSection({
   wrappedBlindSpot,
   years,
   selectedYear,
+  part = "all",
+  viewMode = "deep",
   onSelectEntity,
 }: SkipsReleasesSectionProps) {
   const { skipTiming } = deepCuts;
@@ -82,12 +86,15 @@ export function SkipsReleasesSection({
     ? wrappedBlindSpot[effectiveWrappedYear]
     : null;
 
+  const activeCutoffPreset: WrappedCutoffPreset =
+    viewMode === "simple" ? "11-15" : cutoffPreset;
+
   const comparisonRows = useMemo(() => {
     if (!activeWrapped) return { before: [] as WrappedRankEntry[], full: [] as WrappedRankEntry[], beforeRank: new Map<string, number>(), fullRank: new Map<string, number>() };
     const beforeAll =
       wrappedKind === "tracks"
-        ? activeWrapped.cutoffs[cutoffPreset].beforeTopTracks
-        : activeWrapped.cutoffs[cutoffPreset].beforeTopArtists;
+        ? activeWrapped.cutoffs[activeCutoffPreset].beforeTopTracks
+        : activeWrapped.cutoffs[activeCutoffPreset].beforeTopArtists;
     const fullAll =
       wrappedKind === "tracks"
         ? activeWrapped.fullTopTracks
@@ -104,29 +111,36 @@ export function SkipsReleasesSection({
       beforeRank,
       fullRank,
     };
-  }, [activeWrapped, cutoffPreset, wrappedKind]);
+  }, [activeWrapped, activeCutoffPreset, wrappedKind]);
+
+  const showSkips = part === "all" || part === "skips";
+  const showWrapped = part === "all" || part === "wrapped";
 
   return (
-    <div id="dc-skips" className="scroll-mt-36 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#FF6B6B]" />
-          <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
-            Skips, Releases &amp; Year-End
-          </h2>
-        </div>
-        {years.length >= 2 && (
-          <div
-            title="Spotify exports from roughly 2015 to late 2022 often logged skipped=false even on manual skips. All skip metrics here count skipped=true OR reason_end in ['fwdbtn','endplay']."
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#16161A] px-3 py-1 text-[11px] text-[#A1A1AA]"
-          >
-            <Info className="h-3 w-3 text-[#22E58B]" />
-            Cross-year skip fix active
+    <div id={showSkips ? "dc-skips" : "dc-wrapped"} className="scroll-mt-36 space-y-5">
+      {showSkips && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#FF6B6B]" />
+            <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
+              {showWrapped ? "Skips, Releases & Year-End" : "Skip Timing & Attention"}
+            </h2>
           </div>
-        )}
-      </div>
+          {years.length >= 2 && (
+            <div
+              title="Spotify exports from roughly 2015 to late 2022 often logged skipped=false even on manual skips. All skip metrics here count skipped=true OR reason_end in ['fwdbtn','endplay']."
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#16161A] px-3 py-1 text-[11px] text-[#A1A1AA]"
+            >
+              <Info className="h-3 w-3 text-[#22E58B]" />
+              Cross-year skip fix active
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 11. Instant Veto vs Outro Skipper */}
+      {showSkips && (
+      <>
       <RevealSection>
         <SpotlightCard accent="coral" className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -402,8 +416,11 @@ export function SkipsReleasesSection({
           )}
         </SpotlightCard>
       </RevealSection>
+      </>
+      )}
 
       {/* 13. The Wrapped Blind Spot */}
+      {showWrapped && (
       <RevealSection delay={0.07}>
         <SpotlightCard className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -415,7 +432,7 @@ export function SkipsReleasesSection({
                   <InfoTooltip text="Spotify Wrapped usually stops counting around mid-November. This compares your Top 5 before that cutoff against the full calendar year." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
-                  Compare Jan 1–{CUTOFF_LABELS[cutoffPreset]} against the full year (incl. late Nov &amp; Dec)
+                  Compare Jan 1–{CUTOFF_LABELS[activeCutoffPreset]} against the full year (incl. late Nov &amp; Dec)
                 </p>
               </div>
             </div>
@@ -475,30 +492,32 @@ export function SkipsReleasesSection({
                   })}
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className="text-[#71717A]">Approx. cutoff:</span>
-                  <div className="flex gap-1">
-                    {WRAPPED_CUTOFF_PRESETS.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setCutoffPreset(p)}
-                        className={`tabular-nums rounded px-2 py-0.5 font-medium transition-colors ${
-                          cutoffPreset === p
-                            ? "bg-[#22E58B]/15 text-[#22E58B]"
-                            : "text-[#71717A] hover:text-[#FAFAFA]"
-                        }`}
-                      >
-                        {CUTOFF_LABELS[p]}
-                      </button>
-                    ))}
+                {viewMode === "deep" && (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-[#71717A]">Approx. cutoff:</span>
+                    <div className="flex gap-1">
+                      {WRAPPED_CUTOFF_PRESETS.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setCutoffPreset(p)}
+                          className={`tabular-nums rounded px-2 py-0.5 font-medium transition-colors ${
+                            activeCutoffPreset === p
+                              ? "bg-[#22E58B]/15 text-[#22E58B]"
+                              : "text-[#71717A] hover:text-[#FAFAFA]"
+                          }`}
+                        >
+                          {CUTOFF_LABELS[p]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={`${effectiveWrappedYear}-${cutoffPreset}-${wrappedKind}`}
+                  key={`${effectiveWrappedYear}-${activeCutoffPreset}-${wrappedKind}`}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
@@ -508,7 +527,7 @@ export function SkipsReleasesSection({
                   {/* Before Cutoff */}
                   <div className="rounded-xl border border-white/[0.07] bg-[#16161A] p-4">
                     <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                      Jan 1 – {CUTOFF_LABELS[cutoffPreset]}, {effectiveWrappedYear}
+                      Jan 1 – {CUTOFF_LABELS[activeCutoffPreset]}, {effectiveWrappedYear}
                     </div>
                     <div className="space-y-2">
                       {comparisonRows.before.map((item, idx) => {
@@ -639,6 +658,7 @@ export function SkipsReleasesSection({
           )}
         </SpotlightCard>
       </RevealSection>
+      )}
     </div>
   );
 }

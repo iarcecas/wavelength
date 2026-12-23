@@ -1,6 +1,6 @@
 # Wavelength
 
-Privacy-first, client-side **Spotify Extended Streaming History Analyzer** with interactive telemetry, smooth motion, zero-key artwork, and structured AI insights.
+Privacy-first, client-side **Spotify Extended Streaming History Analyzer** with interactive telemetry, an interactive Wrapped-style **Highlight Reel**, zero-key artwork & 30s audio previews, and structured AI insights.
 
 **Stack:** Next.js 16 (Turbopack) · React 19 · Tailwind CSS v4 · `motion/react` · Recharts · `jszip` · IndexedDB · `@google/genai` · Zod v4
 
@@ -8,21 +8,23 @@ Privacy-first, client-side **Spotify Extended Streaming History Analyzer** with 
 
 ## Views
 
-| Tab | What's Inside |
+| View | What's Inside |
 | --- | --- |
-| **Overview** | Listening time (minutes), plays, streaks, Top Artists & Tracks, monthly chart |
-| **Obsessions** | Single-day binges, True Loyalty Score, first listen timeline, buried treasures |
-| **Habits** | Daily heatmap, 24-hour clock, weekday/weekend split, shuffle gauge, skip graveyard |
-| **Timeline** | Artist racing bar chart & 4-per-row connected **Life Eras** flow graph |
-| **Deep Cuts** | Sessions explorer (adjustable `1–180m` gap), playback pairs, Run It Back, travel eras (manual home country + merged multi-day trips), longest silence, album depth, plays/track ratio, discovery vs. comfort, weekly variety, skip timing, attention span, Wrapped Blind Spot |
+| **Overview** | Listening time (minutes), plays, streaks, Top Artists & Tracks, monthly chart, plain-English headline |
+| **Explore → Obsessions** | Single-day binges, True Loyalty Score, first listen timeline, buried treasures |
+| **Explore → Habits** | Daily heatmap, 24-hour clock, weekday/weekend split, shuffle gauge, skip graveyard |
+| **Explore → Timeline** | Artist racing bar chart & 4-per-row connected **Life Eras** flow graph |
+| **Explore → Deep Cuts** | Top 4 highlights upfront (Longest Silence, Sessions Explorer with adjustable `1–180m` gap, Travel Eras with manual home country & 10-day merged trips, Wrapped Blind Spot) + collapsible 9-module **More Analytics** |
 | **AI Studio** | Structured Gemini insight cards & full-history **Deep Scan** report (works in Demo/preview mode without an API key) |
+| **Highlight Reel** | 9-slide interactive story (matte charcoal, thermal iridescent gradients, analog film grain, periwinkle typography) with **Pick a Period**, free **30s song previews**, AI eras/archetype/roast, and downloadable `1080×1920` PNG poster |
 
 ## Highlights
 
 - **Local & Private:** Unzips and aggregates inside a Web Worker, persists to IndexedDB, and strips `ip_addr`, `incognito_mode`, and `offline` immediately.
-- **Entity Telemetry Drawer:** Click any artist or track for `#X` timeline rank, streaks, skip timing, next-up pair, sparkline, and one-click AI Studio launch. Plain-English hover tooltips explain metrics throughout.
-- **Batch Exclusions:** Remove/restore multiple songs or artists, apply once to recalculate, and export a cleaned `.zip`.
-- **Auto-Merged Releases & Artwork:** Duplicate URIs merge automatically. Album art and artist portraits load lazily via `/api/artwork` (Spotify oEmbed, iTunes, Deezer) with memory + IndexedDB caching.
+- **Simple / Deep Mode:** Defaults to a streamlined `Simple` view with plain-English takeaway banners; toggle `Deep` for power controls and expanded analytics.
+- **Free Artwork & Previews:** Zero-key proxies for album art/artist portraits (`/api/artwork` — Spotify oEmbed, iTunes, Deezer) and 30s song previews (`/api/preview` — iTunes, Deezer) with caching.
+- **Entity Telemetry Drawer:** Click any artist or track for `#X` timeline rank, streaks, skip timing, next-up pair, sparkline, and one-click AI Studio launch.
+- **Batch Exclusions:** Remove/restore multiple songs or artists via the settings popover, apply once to recalculate, and export a cleaned `.zip`.
 
 ## Quick Start
 

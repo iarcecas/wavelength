@@ -32,6 +32,8 @@ import type {
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
+import { TakeawayBanner } from "@/components/ui/TakeawayBanner";
+import { getTimelineHeadline } from "@/lib/headlines";
 import {
   formatDurationCompact,
   formatMinutes,
@@ -124,6 +126,10 @@ export function TimelineTab({
 
   return (
     <div className="space-y-6">
+      <TakeawayBanner
+        headline={getTimelineHeadline(lifeEras, monthlyTimeline)}
+      />
+
       {/* Artist Racing Bar Chart */}
       <RevealSection>
         <SpotlightCard className="p-5 sm:p-6">

@@ -86,6 +86,8 @@ export function getGlobalHomeCountry(events: SanitizedMusicEvent[]): string | nu
   return bestCode;
 }
 
+export const TRIP_MERGE_GAP_DAYS = 10;
+
 export function computeTripsForHomeCountry(
   allCountrySpans: TravelEraItem[],
   homeCountryCode: string | null
@@ -95,23 +97,20 @@ export function computeTripsForHomeCountry(
     a.startDate.localeCompare(b.startDate)
   );
   const merged: TravelEraItem[] = [];
-  let sawRealHome = false;
+  const lastByCountry = new Map<string, TravelEraItem>();
 
   for (const span of chronological) {
     if (span.countryCode === homeCountryCode) {
-      if (span.plays > 3 || span.days > 1) {
-        sawRealHome = true;
-      }
       continue;
     }
 
-    const last = merged[merged.length - 1];
-    if (last && last.countryCode === span.countryCode && !sawRealHome) {
+    const last = lastByCountry.get(span.countryCode);
+    if (last) {
       const lastEndMs = Date.parse(`${last.endDate}T00:00:00Z`);
       const nextStartMs = Date.parse(`${span.startDate}T00:00:00Z`);
       const gapDays = Math.round((nextStartMs - lastEndMs) / 86_400_000);
 
-      if (gapDays <= 5) {
+      if (gapDays <= TRIP_MERGE_GAP_DAYS) {
         const startMs = Date.parse(`${last.startDate}T00:00:00Z`);
         const endMs = Date.parse(`${span.endDate}T00:00:00Z`);
         last.endDate = span.endDate;
@@ -135,16 +134,16 @@ export function computeTripsForHomeCountry(
         last.topTracks = Array.from(trackMap.values())
           .sort((a, b) => b.plays - a.plays)
           .slice(0, 3);
-        sawRealHome = false;
         continue;
       }
     }
 
-    merged.push({
+    const cloned: TravelEraItem = {
       ...span,
       topTracks: span.topTracks.map((t) => ({ ...t })),
-    });
-    sawRealHome = false;
+    };
+    merged.push(cloned);
+    lastByCountry.set(span.countryCode, cloned);
   }
 
   return merged.sort((a, b) => b.startDate.localeCompare(a.startDate));
@@ -876,7 +875,7 @@ export function buildDeepCutsSlice(params: {
         const prevEndMs = Date.parse(`${curSpan.endDate}T00:00:00Z`);
         const curDateMs = Date.parse(`${ev.dateStr}T00:00:00Z`);
         const gapDays = Math.round((curDateMs - prevEndMs) / 86_400_000);
-        if (gapDays <= 7) {
+        if (gapDays <= TRIP_MERGE_GAP_DAYS) {
           curSpan.endDate = ev.dateStr;
           curSpan.plays += 1;
           curSpan.totalMs += ev.msPlayed;

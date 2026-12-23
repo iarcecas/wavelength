@@ -15,7 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { DeepCutsSlice } from "@/types/deepCuts";
-import type { SelectedEntity } from "@/types/summary";
+import type { SelectedEntity, ViewMode } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
@@ -33,6 +33,8 @@ const SESSION_GAP_PRESETS = [5, 10, 15, 30, 60] as const;
 
 interface SessionsFlowSectionProps {
   deepCuts: DeepCutsSlice;
+  part?: "all" | "sessions" | "flow";
+  viewMode?: ViewMode;
   isRecomputing: boolean;
   onChangeSessionGap: (minutes: number) => Promise<boolean>;
   onSelectEntity: (entity: SelectedEntity) => void;
@@ -42,6 +44,8 @@ type PairMode = "all" | "autoFlow" | "manual";
 
 export function SessionsFlowSection({
   deepCuts,
+  part = "all",
+  viewMode = "deep",
   isRecomputing,
   onChangeSessionGap,
   onSelectEntity,
@@ -79,16 +83,29 @@ export function SessionsFlowSection({
   const artistPairsList = playbackPairs.artists[pairMode];
   const runList = runItBack.topMerged;
 
+  const showSessions = part === "all" || part === "sessions";
+  const showFlow = part === "all" || part === "flow";
+
   return (
-    <div id="dc-sessions" className="scroll-mt-36 space-y-5">
+    <div id={showSessions ? "dc-sessions" : "dc-flow"} className="scroll-mt-36 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[#22E58B]" />
           <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
-            Sessions, Flow &amp; Replays
+            {showSessions && showFlow
+              ? "Sessions, Flow & Replays"
+              : showSessions
+              ? "Marathon Sessions"
+              : "Playback Flow & Replays"}
           </h2>
+          {showSessions && viewMode === "simple" && (
+            <span className="tabular-nums rounded-full border border-white/[0.08] bg-[#16161A] px-2.5 py-0.5 text-[11px] text-[#71717A]">
+              {sessions.thresholdMinutes}m gap
+            </span>
+          )}
         </div>
 
+        {showSessions && viewMode === "deep" && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#111114] px-3 py-1.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
             {isRecomputing ? (
@@ -148,9 +165,12 @@ export function SessionsFlowSection({
             </button>
           </form>
         </div>
+        )}
       </div>
 
       {/* 1. Marathon Sessions KPIs */}
+      {showSessions && (
+      <>
       <RevealSection>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SpotlightCard className="p-5">
@@ -365,8 +385,12 @@ export function SessionsFlowSection({
           )}
         </SpotlightCard>
       </RevealSection>
+      </>
+      )}
 
       {/* 2. Playback Pairs */}
+      {showFlow && (
+      <>
       <RevealSection delay={0.06}>
         <SpotlightCard className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -728,6 +752,8 @@ export function SessionsFlowSection({
           </SpotlightCard>
         </div>
       </RevealSection>
+      </>
+      )}
     </div>
   );
 }

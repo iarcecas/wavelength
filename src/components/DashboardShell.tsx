@@ -2,19 +2,29 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Loader2, RotateCcw, X } from "lucide-react";
+import {
+  Activity,
+  Clock,
+  Compass,
+  Flame,
+  Loader2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import type {
   ActiveTab,
   ExcludedTrackEntry,
   PlayMode,
   SelectedEntity,
   UserListeningSummaryV1,
+  ViewMode,
 } from "@/types/summary";
 import type { AiLaunchRequest } from "@/lib/aiSchemas";
 import { TopFilterBar } from "@/components/TopFilterBar";
 import { EntityDetailDrawer } from "@/components/EntityDetailDrawer";
 import { EntitySearchModal } from "@/components/EntitySearchModal";
 import { ExcludedTracksModal } from "@/components/ExcludedTracksModal";
+import { HighlightReelModal } from "@/components/HighlightReelModal";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { ObsessionsTab } from "@/components/tabs/ObsessionsTab";
 import { HabitsTab } from "@/components/tabs/HabitsTab";
@@ -45,6 +55,21 @@ interface DashboardShellProps {
   onClearData: () => void;
 }
 
+type ExploreSubTab = "obsessions" | "habits" | "timeline" | "deep-cuts";
+
+const EXPLORE_SUB_TABS: Array<{
+  id: ExploreSubTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "obsessions", label: "Obsessions", icon: Flame },
+  { id: "habits", label: "Habits", icon: Activity },
+  { id: "timeline", label: "Timeline", icon: Clock },
+  { id: "deep-cuts", label: "Deep Cuts", icon: Compass },
+];
+
+const VIEW_MODE_STORAGE_KEY = "wavelength-view-mode";
+
 export function DashboardShell({
   summary,
   hasStoredFiles,
@@ -65,13 +90,55 @@ export function DashboardShell({
   onClearData,
 }: DashboardShellProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [lastExploreTab, setLastExploreTab] =
+    useState<ExploreSubTab>("obsessions");
+  const [viewMode, setViewMode] = useState<ViewMode>("simple");
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [playMode, setPlayMode] = useState<PlayMode>("valid30s");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === "simple" || saved === "deep") {
+        setViewMode(saved);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleViewModeChange = useCallback((mode: ViewMode) => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleTabChange = useCallback((tab: ActiveTab) => {
+    setActiveTab(tab);
+    if (
+      tab === "obsessions" ||
+      tab === "habits" ||
+      tab === "timeline" ||
+      tab === "deep-cuts"
+    ) {
+      setLastExploreTab(tab);
+    }
+  }, []);
+
+  const isExploreTab =
+    activeTab === "obsessions" ||
+    activeTab === "habits" ||
+    activeTab === "timeline" ||
+    activeTab === "deep-cuts";
   const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(
     null
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const [excludedOpen, setExcludedOpen] = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
   const [undoToast, setUndoToast] = useState<
     | { kind: "track"; key: string; name: string }
     | { kind: "artist"; name: string }
@@ -155,12 +222,16 @@ export function DashboardShell({
     <div className="min-h-screen bg-[#09090B] pb-16">
       <TopFilterBar
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        lastExploreTab={lastExploreTab}
+        onTabChange={handleTabChange}
         years={summary.years}
         selectedYear={effectiveYear}
         onYearChange={setSelectedYear}
         playMode={playMode}
         onPlayModeChange={setPlayMode}
+        viewMode={viewMode}
+        onViewModeChange={handleViewModeChange}
+        onOpenHighlightReel={() => setReelOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenExcluded={() => {
           onClearRecomputeError();
@@ -174,6 +245,37 @@ export function DashboardShell({
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        {isExploreTab && (
+          <div className="mb-5 flex items-center gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111114] p-1 w-fit max-w-full">
+            {EXPLORE_SUB_TABS.map((sub) => {
+              const Icon = sub.icon;
+              const active = activeTab === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => handleTabChange(sub.id)}
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? "text-[#22E58B]"
+                      : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="explore-subtab-pill"
+                      transition={{ type: "spring", stiffness: 450, damping: 35 }}
+                      className="absolute inset-0 rounded-lg border border-[#22E58B]/30 bg-[#22E58B]/12"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{sub.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeTab}-${effectiveYear}-${playMode}`}
@@ -186,6 +288,7 @@ export function DashboardShell({
               <OverviewTab
                 slice={currentSlice}
                 nonMusic={summary.nonMusic}
+                selectedYear={effectiveYear}
                 onSelectEntity={setSelectedEntity}
               />
             )}
@@ -200,6 +303,7 @@ export function DashboardShell({
                 slice={currentSlice}
                 years={summary.years}
                 selectedYear={effectiveYear}
+                viewMode={viewMode}
                 onSelectEntity={setSelectedEntity}
               />
             )}
@@ -218,6 +322,7 @@ export function DashboardShell({
                 wrappedBlindSpot={summary.wrappedBlindSpot[playMode]}
                 years={summary.years}
                 selectedYear={effectiveYear}
+                viewMode={viewMode}
                 isRecomputing={isRecomputing}
                 onChangeSessionGap={onChangeSessionGap}
                 onSelectEntity={setSelectedEntity}
@@ -240,6 +345,14 @@ export function DashboardShell({
           </motion.div>
         </AnimatePresence>
       </main>
+
+      <HighlightReelModal
+        open={reelOpen}
+        onClose={() => setReelOpen(false)}
+        summary={summary}
+        playMode={playMode}
+        initialYear={effectiveYear}
+      />
 
       <EntitySearchModal
         open={searchOpen}

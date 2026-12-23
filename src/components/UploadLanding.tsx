@@ -23,8 +23,6 @@ interface UploadLandingProps {
   legacyUpgradeMessage?: string | null;
 }
 
-const WAVE_BARS = [24, 48, 32, 64, 44, 72, 36, 56, 28, 60, 40, 52, 26, 46, 34];
-
 const STAGES: Array<{ key: WorkerProgressMessage["stage"]; label: string }> = [
   { key: "extracting", label: "Extracting ZIP" },
   { key: "parsing", label: "Parsing JSON" },
@@ -108,26 +106,21 @@ export function UploadLanding({
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 w-full max-w-2xl"
       >
-        {/* Brand + Waveform */}
+        {/* Brand Logo */}
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-5 flex h-10 items-end gap-1">
-            {WAVE_BARS.map((h, i) => (
-              <motion.span
-                key={i}
-                className="w-[3px] rounded-full bg-[#22E58B]"
-                style={{ opacity: 0.35 + (h / 72) * 0.65 }}
-                animate={{
-                  height: [h * 0.3, h * 0.52, h * 0.25],
-                }}
-                transition={{
-                  duration: 1.6 + (i % 5) * 0.28,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: i * 0.08,
-                }}
-              />
-            ))}
-          </div>
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-5"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/wavelength-logo.png"
+              alt="Wavelength"
+              className="h-16 w-16 object-contain drop-shadow-[0_0_24px_rgba(34,229,139,0.35)]"
+            />
+          </motion.div>
 
           <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.03] px-3 py-1 text-[11px] font-medium tracking-wide text-[#A1A1AA]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#22E58B]" />

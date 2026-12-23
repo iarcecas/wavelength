@@ -1,5 +1,6 @@
 import type { RawSpotifyRecord, SanitizedMusicEvent } from "@/types/spotify";
 import type {
+  AlbumRankItem,
   ArtistDetail,
   ArtistRankItem,
   BuriedItem,
@@ -9,6 +10,8 @@ import type {
   EntityIndex,
   ExcludedTrackEntry,
   FirstListenArtist,
+  FlashObsessionItem,
+  HighestMinuteDay,
   LifeEra,
   LoyaltyArtistItem,
   LoyaltyTrackItem,
@@ -340,12 +343,39 @@ function buildSlice(
 ): SummarySlice {
   const artistMap = new Map<string, ArtistAgg>();
   const trackMap = new Map<string, TrackAgg>();
+  const albumMap = new Map<
+    string,
+    {
+      album: string;
+      artist: string;
+      ms: number;
+      plays: number;
+      topTrackKey: string;
+      topTrackName: string;
+      topTrackMs: number;
+    }
+  >();
+  const weekTrackMap = new Map<
+    string,
+    {
+      key: string;
+      name: string;
+      artist: string;
+      totalPlays: number;
+      weeks: Map<string, number>;
+    }
+  >();
   const albumSet = new Set<string>();
   const activeDates = new Set<string>();
 
   const monthlyMap = new Map<
     string,
-    { ms: number; plays: number; artists: Map<string, number> }
+    {
+      ms: number;
+      plays: number;
+      artists: Map<string, number>;
+      tracks: Map<string, { name: string; artist: string; ms: number }>;
+    }
   >();
   const countryMap = new Map<string, { ms: number; plays: number }>();
   const platformMap = new Map<string, { ms: number; plays: number }>();
@@ -542,15 +572,65 @@ function buildSlice(
     }
     t.yearMs.set(ev.year, (t.yearMs.get(ev.year) ?? 0) + ev.msPlayed);
 
+    // Album aggregate
+    if (ev.albumName && ev.albumName !== "Unknown Album") {
+      const albKey = `${ev.artistName.toLowerCase()}::${ev.albumName.toLowerCase()}`;
+      let alb = albumMap.get(albKey);
+      if (!alb) {
+        alb = {
+          album: ev.albumName,
+          artist: ev.artistName,
+          ms: 0,
+          plays: 0,
+          topTrackKey: ev.trackKey,
+          topTrackName: ev.trackName,
+          topTrackMs: ev.msPlayed,
+        };
+        albumMap.set(albKey, alb);
+      }
+      alb.ms += ev.msPlayed;
+      alb.plays += 1;
+      if (ev.msPlayed > alb.topTrackMs) {
+        alb.topTrackMs = ev.msPlayed;
+        alb.topTrackKey = ev.trackKey;
+        alb.topTrackName = ev.trackName;
+      }
+    }
+
+    // Weekly flash-obsession tracker
+    let wt = weekTrackMap.get(ev.normalizedTrackKey);
+    if (!wt) {
+      wt = {
+        key: ev.trackKey,
+        name: ev.trackName,
+        artist: ev.artistName,
+        totalPlays: 0,
+        weeks: new Map(),
+      };
+      weekTrackMap.set(ev.normalizedTrackKey, wt);
+    }
+    wt.totalPlays += 1;
+    wt.weeks.set(ev.isoWeek, (wt.weeks.get(ev.isoWeek) ?? 0) + 1);
+
     // Monthly
     let m = monthlyMap.get(ev.monthStr);
     if (!m) {
-      m = { ms: 0, plays: 0, artists: new Map() };
+      m = { ms: 0, plays: 0, artists: new Map(), tracks: new Map() };
       monthlyMap.set(ev.monthStr, m);
     }
     m.ms += ev.msPlayed;
     m.plays += 1;
     m.artists.set(ev.artistName, (m.artists.get(ev.artistName) ?? 0) + ev.msPlayed);
+    const mTrack = m.tracks.get(ev.normalizedTrackKey);
+    if (mTrack) {
+      mTrack.ms += ev.msPlayed;
+    } else {
+      m.tracks.set(ev.normalizedTrackKey, {
+        name: ev.trackName,
+        artist: ev.artistName,
+        ms: ev.msPlayed,
+      });
+    }
 
     // Country & platform
     let c = countryMap.get(ev.countryCode);
@@ -684,6 +764,45 @@ function buildSlice(
       lastListenTs: t.lastIso,
     }));
 
+  const topAlbums: AlbumRankItem[] = Array.from(albumMap.values())
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 15)
+    .map((a) => ({
+      album: a.album,
+      artist: a.artist,
+      ms: a.ms,
+      plays: a.plays,
+      topTrackKey: a.topTrackKey,
+      topTrackName: a.topTrackName,
+    }));
+
+  const flashObsessions: FlashObsessionItem[] = [];
+  for (const wt of weekTrackMap.values()) {
+    let peakWeek = "";
+    let peakWeekPlays = 0;
+    for (const [wk, cnt] of wt.weeks) {
+      if (cnt > peakWeekPlays) {
+        peakWeekPlays = cnt;
+        peakWeek = wk;
+      }
+    }
+    const sharePct =
+      wt.totalPlays > 0 ? (peakWeekPlays / wt.totalPlays) * 100 : 0;
+    if (peakWeekPlays >= 12 && (sharePct >= 65 || wt.totalPlays - peakWeekPlays <= 4)) {
+      flashObsessions.push({
+        key: wt.key,
+        name: wt.name,
+        artist: wt.artist,
+        peakWeek,
+        peakWeekPlays,
+        totalPlays: wt.totalPlays,
+        sharePct: Number(sharePct.toFixed(1)),
+      });
+    }
+  }
+  flashObsessions.sort((a, b) => b.peakWeekPlays - a.peakWeekPlays);
+  const topFlashObsessions = flashObsessions.slice(0, 8);
+
   const monthlyTimeline: MonthlyPoint[] = Array.from(monthlyMap.entries())
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([month, data]) => {
@@ -695,12 +814,24 @@ function buildSlice(
           topArtist = artist;
         }
       }
+      let topTrack = "";
+      let topTrackArtist = "";
+      let topTrackMs = -1;
+      for (const tInfo of data.tracks.values()) {
+        if (tInfo.ms > topTrackMs) {
+          topTrackMs = tInfo.ms;
+          topTrack = tInfo.name;
+          topTrackArtist = tInfo.artist;
+        }
+      }
       return {
         month,
         ms: data.ms,
         plays: data.plays,
         topArtist,
         topArtistMs,
+        topTrack: topTrack || undefined,
+        topTrackArtist: topTrackArtist || undefined,
       };
     });
 
@@ -750,6 +881,7 @@ function buildSlice(
   }
 
   const dailyHeatmap: Record<string, DailyHeatmapEntry> = {};
+  let highestMinuteDay: HighestMinuteDay | null = null;
   for (const [dateStr, dm] of dailyMap) {
     let topTrack = "";
     let topArtist = "";
@@ -767,6 +899,15 @@ function buildSlice(
       topTrack,
       topArtist,
     };
+    if (!highestMinuteDay || dm.ms > highestMinuteDay.ms) {
+      highestMinuteDay = {
+        date: dateStr,
+        ms: dm.ms,
+        plays: dm.plays,
+        topTrack,
+        topArtist,
+      };
+    }
   }
 
   const singleDayBinges: SingleDayBinge[] = Array.from(singleDayMap.values())
@@ -909,6 +1050,9 @@ function buildSlice(
     },
     topArtists,
     topTracks,
+    topAlbums,
+    highestMinuteDay,
+    flashObsessions: topFlashObsessions,
     monthlyTimeline,
     countries,
     platforms,
@@ -1509,7 +1653,7 @@ export function buildUserListeningSummary(params: {
   }
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     generatedAt: new Date().toISOString(),
     isDemo,
     sourceName,

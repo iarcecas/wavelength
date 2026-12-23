@@ -3,7 +3,8 @@ import type { StoredJsonFile } from "@/types/spotify";
 import type { ExcludedTrackEntry, UserListeningSummaryV1 } from "@/types/summary";
 import { clearArtworkCache } from "@/lib/artworkCache";
 
-const SUMMARY_KEY_V3 = "spotify-history-summary-v3";
+const SUMMARY_KEY_V4 = "spotify-history-summary-v4";
+const LEGACY_SUMMARY_KEY_V3 = "spotify-history-summary-v3";
 const LEGACY_SUMMARY_KEY_V2 = "spotify-history-summary-v2";
 const LEGACY_SUMMARY_KEY_V1 = "spotify-history-summary-v1";
 const LEGACY_EVENTS_KEY = "spotify-sanitized-events-v1";
@@ -12,7 +13,8 @@ const AI_CACHE_PREFIX = "spotify-ai-cache-v1:";
 
 export async function saveSummary(summary: UserListeningSummaryV1): Promise<void> {
   try {
-    await set(SUMMARY_KEY_V3, summary);
+    await set(SUMMARY_KEY_V4, summary);
+    await del(LEGACY_SUMMARY_KEY_V3);
     await del(LEGACY_SUMMARY_KEY_V2);
     await del(LEGACY_SUMMARY_KEY_V1);
   } catch (err) {
@@ -34,48 +36,47 @@ export interface LoadSummaryResult {
 
 export async function loadSummary(): Promise<LoadSummaryResult> {
   try {
-    const v3 = await get<UserListeningSummaryV1>(SUMMARY_KEY_V3);
+    const v4 = await get<UserListeningSummaryV1>(SUMMARY_KEY_V4);
     if (
-      v3 &&
-      v3.schemaVersion === 3 &&
-      v3.slices?.valid30s?.all?.deepCuts?.travelEras?.allCountrySpans &&
-      v3.attentionSpan &&
-      v3.wrappedBlindSpot
+      v4 &&
+      v4.schemaVersion === 4 &&
+      Array.isArray(v4.slices?.valid30s?.all?.topAlbums) &&
+      Array.isArray(v4.slices?.valid30s?.all?.flashObsessions) &&
+      v4.slices?.valid30s?.all?.deepCuts?.travelEras?.allCountrySpans &&
+      v4.attentionSpan &&
+      v4.wrappedBlindSpot
     ) {
-      return { summary: v3, legacyMeta: null };
+      return { summary: v4, legacyMeta: null };
     }
 
-    // Detect legacy v2 or v1 payload cleanly and auto-upgrade from cached files
-    const v2 = await get<Record<string, unknown>>(LEGACY_SUMMARY_KEY_V2);
-    if (v2 && v2.schemaVersion === 2) {
-      const legacyMeta: LegacySummaryMeta = {
-        sourceName:
-          typeof v2.sourceName === "string" ? v2.sourceName : "Previous Export",
-        isDemo: v2.isDemo === true,
-        excludedTracks: Array.isArray(v2.excludedTracks)
-          ? (v2.excludedTracks as ExcludedTrackEntry[])
-          : [],
-        excludedArtists: Array.isArray(v2.excludedArtists)
-          ? (v2.excludedArtists as string[])
-          : [],
-      };
-      return { summary: null, legacyMeta };
-    }
-
-    const v1 = await get<Record<string, unknown>>(LEGACY_SUMMARY_KEY_V1);
-    if (v1 && v1.schemaVersion === 1) {
-      const legacyMeta: LegacySummaryMeta = {
-        sourceName:
-          typeof v1.sourceName === "string" ? v1.sourceName : "Previous Export",
-        isDemo: v1.isDemo === true,
-        excludedTracks: Array.isArray(v1.excludedTracks)
-          ? (v1.excludedTracks as ExcludedTrackEntry[])
-          : [],
-        excludedArtists: Array.isArray(v1.excludedArtists)
-          ? (v1.excludedArtists as string[])
-          : [],
-      };
-      return { summary: null, legacyMeta };
+    // Detect legacy v3/v2/v1 payloads cleanly and auto-upgrade from cached files
+    for (const key of [
+      LEGACY_SUMMARY_KEY_V3,
+      LEGACY_SUMMARY_KEY_V2,
+      LEGACY_SUMMARY_KEY_V1,
+    ]) {
+      const legacy = await get<Record<string, unknown>>(key);
+      if (
+        legacy &&
+        (legacy.schemaVersion === 3 ||
+          legacy.schemaVersion === 2 ||
+          legacy.schemaVersion === 1)
+      ) {
+        const legacyMeta: LegacySummaryMeta = {
+          sourceName:
+            typeof legacy.sourceName === "string"
+              ? legacy.sourceName
+              : "Previous Export",
+          isDemo: legacy.isDemo === true,
+          excludedTracks: Array.isArray(legacy.excludedTracks)
+            ? (legacy.excludedTracks as ExcludedTrackEntry[])
+            : [],
+          excludedArtists: Array.isArray(legacy.excludedArtists)
+            ? (legacy.excludedArtists as string[])
+            : [],
+        };
+        return { summary: null, legacyMeta };
+      }
     }
 
     return { summary: null, legacyMeta: null };
@@ -128,7 +129,8 @@ export function clearAiCache(): void {
 
 export async function clearSummary(): Promise<void> {
   try {
-    await del(SUMMARY_KEY_V3);
+    await del(SUMMARY_KEY_V4);
+    await del(LEGACY_SUMMARY_KEY_V3);
     await del(LEGACY_SUMMARY_KEY_V2);
     await del(LEGACY_SUMMARY_KEY_V1);
     await del(FILES_KEY);

@@ -31,6 +31,8 @@ import { Artwork } from "@/components/ui/Artwork";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { RevealSection } from "@/components/ui/RevealSection";
+import { TakeawayBanner } from "@/components/ui/TakeawayBanner";
+import { getOverviewHeadline } from "@/lib/headlines";
 import {
   formatDateShort,
   formatDays,
@@ -42,12 +44,14 @@ import {
 interface OverviewTabProps {
   slice: SummarySlice;
   nonMusic: NonMusicStats;
+  selectedYear: string;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
 export function OverviewTab({
   slice,
   nonMusic,
+  selectedYear,
   onSelectEntity,
 }: OverviewTabProps) {
   const { kpis, topArtists, topTracks, monthlyTimeline } = slice;
@@ -66,6 +70,8 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
+      <TakeawayBanner headline={getOverviewHeadline(slice, selectedYear)} />
+
       {/* KPI Bento Grid */}
       <RevealSection>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

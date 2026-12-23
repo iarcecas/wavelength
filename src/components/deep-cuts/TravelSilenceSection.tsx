@@ -28,12 +28,14 @@ const HOME_COUNTRY_STORAGE_KEY = "wavelength-home-country";
 interface TravelSilenceSectionProps {
   deepCuts: DeepCutsSlice;
   scopeLabel: string;
+  part?: "all" | "travel" | "silence";
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
 export function TravelSilenceSection({
   deepCuts,
   scopeLabel,
+  part = "all",
   onSelectEntity,
 }: TravelSilenceSectionProps) {
   const { travelEras, longestSilence } = deepCuts;
@@ -93,17 +95,23 @@ export function TravelSilenceSection({
   const topGap = longestSilence.topGaps[0] ?? null;
   const runnerUps = longestSilence.topGaps.slice(1);
 
+  const showTravel = part === "all" || part === "travel";
+  const showSilence = part === "all" || part === "silence";
+
   return (
-    <div id="dc-travel" className="scroll-mt-36 space-y-5">
-      <div className="flex items-center gap-2">
-        <span className="h-2 w-2 rounded-full bg-[#F5A623]" />
-        <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
-          Travel &amp; Silence
-        </h2>
-        <span className="text-xs text-[#71717A]">{scopeLabel}</span>
-      </div>
+    <div id={showTravel ? "dc-travel" : "dc-silence"} className="scroll-mt-36 space-y-5">
+      {part === "all" && (
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[#F5A623]" />
+          <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
+            Travel &amp; Silence
+          </h2>
+          <span className="text-xs text-[#71717A]">{scopeLabel}</span>
+        </div>
+      )}
 
       {/* 5. Travel Era Cards */}
+      {showTravel && (
       <RevealSection>
         <SpotlightCard className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -251,8 +259,10 @@ export function TravelSilenceSection({
           )}
         </SpotlightCard>
       </RevealSection>
+      )}
 
       {/* 6. Longest Silence & Comeback Track */}
+      {showSilence && (
       <RevealSection delay={0.05}>
         <SpotlightCard accent="amber" className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -388,6 +398,7 @@ export function TravelSilenceSection({
           )}
         </SpotlightCard>
       </RevealSection>
+      )}
     </div>
   );
 }

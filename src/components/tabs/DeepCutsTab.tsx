@@ -1,12 +1,16 @@
 "use client";
 
-import { Globe2, Layers, Library, SkipForward } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, Layers } from "lucide-react";
 import type {
   AttentionSpanData,
   DeepCutsSlice,
   WrappedYearData,
 } from "@/types/deepCuts";
-import type { SelectedEntity } from "@/types/summary";
+import type { SelectedEntity, ViewMode } from "@/types/summary";
+import { TakeawayBanner } from "@/components/ui/TakeawayBanner";
+import { getDeepCutsHeadline } from "@/lib/headlines";
 import { SessionsFlowSection } from "@/components/deep-cuts/SessionsFlowSection";
 import { TravelSilenceSection } from "@/components/deep-cuts/TravelSilenceSection";
 import { AlbumDiscoverySection } from "@/components/deep-cuts/AlbumDiscoverySection";
@@ -18,17 +22,11 @@ interface DeepCutsTabProps {
   wrappedBlindSpot: Record<string, WrappedYearData>;
   years: string[];
   selectedYear: string;
+  viewMode: ViewMode;
   isRecomputing: boolean;
   onChangeSessionGap: (minutes: number) => Promise<boolean>;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
-
-const SECTION_LINKS = [
-  { id: "dc-sessions", label: "Sessions & Flow", icon: Layers },
-  { id: "dc-travel", label: "Travel & Silence", icon: Globe2 },
-  { id: "dc-discovery", label: "Album & Discovery", icon: Library },
-  { id: "dc-skips", label: "Skips & Year-End", icon: SkipForward },
-];
 
 export function DeepCutsTab({
   deepCuts,
@@ -36,41 +34,34 @@ export function DeepCutsTab({
   wrappedBlindSpot,
   years,
   selectedYear,
+  viewMode,
   isRecomputing,
   onChangeSessionGap,
   onSelectEntity,
 }: DeepCutsTabProps) {
   const scopeLabel = selectedYear === "all" ? "All Time" : selectedYear;
+  const [moreOpen, setMoreOpen] = useState(viewMode === "deep");
 
-  const scrollTo = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
+  useEffect(() => {
+    setMoreOpen(viewMode === "deep");
+  }, [viewMode]);
 
   return (
-    <div className="space-y-10">
-      {/* Section Anchor Pills */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#111114] px-4 py-3">
-        {SECTION_LINKS.map((link) => {
-          const Icon = link.icon;
-          return (
-            <button
-              key={link.id}
-              type="button"
-              onClick={() => scrollTo(link.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#16161A] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:border-[#22E58B]/35 hover:text-[#FAFAFA]"
-            >
-              <Icon className="h-3.5 w-3.5 text-[#22E58B]" />
-              {link.label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="space-y-8">
+      <TakeawayBanner headline={getDeepCutsHeadline(deepCuts)} />
+
+      {/* Top 4 Highlight Cards */}
+      <TravelSilenceSection
+        deepCuts={deepCuts}
+        scopeLabel={scopeLabel}
+        part="silence"
+        onSelectEntity={onSelectEntity}
+      />
 
       <SessionsFlowSection
         deepCuts={deepCuts}
+        part="sessions"
+        viewMode={viewMode}
         isRecomputing={isRecomputing}
         onChangeSessionGap={onChangeSessionGap}
         onSelectEntity={onSelectEntity}
@@ -79,12 +70,7 @@ export function DeepCutsTab({
       <TravelSilenceSection
         deepCuts={deepCuts}
         scopeLabel={scopeLabel}
-        onSelectEntity={onSelectEntity}
-      />
-
-      <AlbumDiscoverySection
-        deepCuts={deepCuts}
-        selectedYear={selectedYear}
+        part="travel"
         onSelectEntity={onSelectEntity}
       />
 
@@ -94,8 +80,81 @@ export function DeepCutsTab({
         wrappedBlindSpot={wrappedBlindSpot}
         years={years}
         selectedYear={selectedYear}
+        part="wrapped"
+        viewMode={viewMode}
         onSelectEntity={onSelectEntity}
       />
+
+      {/* Collapsible More Analytics Accordion */}
+      <div className="rounded-2xl border border-white/[0.08] bg-[#111114]">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#22E58B]/12 text-[#22E58B]">
+              <Layers className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#FAFAFA]">
+                More Deep Cuts Analytics
+                <span className="ml-2 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-[#A1A1AA]">
+                  9 modules
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-[#71717A]">
+                Playback Pairs · Run It Back · On-Demand · Album Purist · Plays/Track · Discovery vs. Comfort · Weekly Variety · Skip Timing · Attention Span
+              </p>
+            </div>
+          </div>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#71717A] transition-transform duration-200 ${
+              moreOpen ? "rotate-180 text-[#22E58B]" : ""
+            }`}
+          />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {moreOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden border-t border-white/[0.06]"
+            >
+              <div className="space-y-10 p-4 sm:p-6">
+                <SessionsFlowSection
+                  deepCuts={deepCuts}
+                  part="flow"
+                  viewMode={viewMode}
+                  isRecomputing={isRecomputing}
+                  onChangeSessionGap={onChangeSessionGap}
+                  onSelectEntity={onSelectEntity}
+                />
+
+                <AlbumDiscoverySection
+                  deepCuts={deepCuts}
+                  selectedYear={selectedYear}
+                  onSelectEntity={onSelectEntity}
+                />
+
+                <SkipsReleasesSection
+                  deepCuts={deepCuts}
+                  attentionSpan={attentionSpan}
+                  wrappedBlindSpot={wrappedBlindSpot}
+                  years={years}
+                  selectedYear={selectedYear}
+                  part="skips"
+                  viewMode={viewMode}
+                  onSelectEntity={onSelectEntity}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

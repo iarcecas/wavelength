@@ -15,6 +15,8 @@ import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
+import { TakeawayBanner } from "@/components/ui/TakeawayBanner";
+import { getObsessionsHeadline } from "@/lib/headlines";
 import { formatDateShort, formatDurationCompact } from "@/lib/format";
 
 interface ObsessionsTabProps {
@@ -41,6 +43,8 @@ export function ObsessionsTab({ slice, onSelectEntity }: ObsessionsTabProps) {
 
   return (
     <div className="space-y-6">
+      <TakeawayBanner headline={getObsessionsHeadline(slice)} />
+
       {/* Single-Day Binges */}
       <RevealSection>
         <SpotlightCard accent="amber" className="p-5 sm:p-6">

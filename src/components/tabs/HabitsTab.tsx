@@ -18,11 +18,13 @@ import {
   SkipForward,
   TrendingUp,
 } from "lucide-react";
-import type { SelectedEntity, SummarySlice } from "@/types/summary";
+import type { SelectedEntity, SummarySlice, ViewMode } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
+import { TakeawayBanner } from "@/components/ui/TakeawayBanner";
+import { getHabitsHeadline } from "@/lib/headlines";
 import {
   formatDateShort,
   formatHourLabel,
@@ -34,6 +36,7 @@ interface HabitsTabProps {
   slice: SummarySlice;
   years: string[];
   selectedYear: string;
+  viewMode: ViewMode;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
@@ -58,6 +61,7 @@ export function HabitsTab({
   slice,
   years,
   selectedYear,
+  viewMode,
   onSelectEntity,
 }: HabitsTabProps) {
   const [skipMode, setSkipMode] = useState<"tracks" | "artists">("tracks");
@@ -160,6 +164,8 @@ export function HabitsTab({
 
   return (
     <div className="space-y-6">
+      <TakeawayBanner headline={getHabitsHeadline(slice)} />
+
       {/* Calendar Heatmap */}
       <RevealSection>
         <SpotlightCard className="p-5 sm:p-6">
@@ -457,6 +463,7 @@ export function HabitsTab({
             </div>
           </div>
 
+          {viewMode === "deep" && (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
               <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
@@ -514,6 +521,7 @@ export function HabitsTab({
               </div>
             </div>
           </div>
+          )}
         </SpotlightCard>
       </RevealSection>
 
