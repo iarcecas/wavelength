@@ -1,40 +1,46 @@
 # Wavelength
 
-A client-side, privacy-first **Spotify Extended Streaming History Analyzer** built with Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS v4, `motion/react`, Recharts, `jszip`, IndexedDB, `@google/genai`, and Zod v4.
+Privacy-first, client-side **Spotify Extended Streaming History Analyzer** with interactive telemetry, smooth motion, zero-key artwork, and structured AI insights.
 
-## Features
+**Stack:** Next.js 16 (Turbopack) · React 19 · Tailwind CSS v4 · `motion/react` · Recharts · `jszip` · IndexedDB · `@google/genai` · Zod v4
 
-- **100% Local Parsing:** Drop your Spotify `.zip` export or audio `.json` files directly in the browser. Files are unzipped and aggregated inside a Web Worker and persisted in IndexedDB. `ip_addr`, `incognito_mode`, and `offline` fields are stripped immediately on read.
-- **Core Analytics:**
-  - **Overview:** Listening time (in minutes), play counts, streaks, Top Artists & Tracks, and monthly telemetry.
-  - **Obsessions:** Single-day binges, True Loyalty Score (unique days played), first listen timeline, and buried treasures.
-  - **Habits:** Daily listening heatmap, 24-hour clock, day-of-week matrix, shuffle vs. linear gauge, and skip graveyard.
-  - **Timeline:** Animated cumulative Artist Racing Bar Chart and interactive Life Eras timeline.
-  - **Deep Cuts:** Marathon sessions explorer, playback pairs, Run It Back loops/rewinds, on-demand vs. passive plays, travel eras, longest silence & comeback track, album purist vs. cherry-picker, discography depth, discovery vs. comfort ratio, weekly artist variety, skip timing, attention span over time, Wrapped Blind Spot, and duplicate release splits.
-- **Exclude Songs & Artists:** Queue multiple song or artist removals/restores, apply them in a single recalculation, and export a cleaned `.zip` of your JSON files.
-- **Artwork & Portraits:** Zero-key server proxy (`/api/artwork`) using Spotify oEmbed, iTunes Search fallback, and Deezer artist search with two-layer memory + IndexedDB caching and monogram fallbacks.
-- **AI Studio:** Structured visual insight cards powered by Gemini (`@google/genai` + Zod v4 `z.toJSONSchema()`), including a full-history **Deep Scan** data-magazine report. Works in **Demo Mode** or simulated preview when `GEMINI_API_KEY` is unset.
+---
 
-## Getting Started
+## Views
+
+| Tab | What's Inside |
+| --- | --- |
+| **Overview** | Listening time (minutes), plays, streaks, Top Artists & Tracks, monthly chart |
+| **Obsessions** | Single-day binges, True Loyalty Score, first listen timeline, buried treasures |
+| **Habits** | Daily heatmap, 24-hour clock, weekday/weekend split, shuffle gauge, skip graveyard |
+| **Timeline** | Artist racing bar chart & 4-per-row connected **Life Eras** flow graph |
+| **Deep Cuts** | Sessions explorer (adjustable `1–180m` gap), playback pairs, Run It Back, travel eras (manual home country + merged multi-day trips), longest silence, album depth, plays/track ratio, discovery vs. comfort, weekly variety, skip timing, attention span, Wrapped Blind Spot |
+| **AI Studio** | Structured Gemini insight cards & full-history **Deep Scan** report (works in Demo/preview mode without an API key) |
+
+## Highlights
+
+- **Local & Private:** Unzips and aggregates inside a Web Worker, persists to IndexedDB, and strips `ip_addr`, `incognito_mode`, and `offline` immediately.
+- **Entity Telemetry Drawer:** Click any artist or track for `#X` timeline rank, streaks, skip timing, next-up pair, sparkline, and one-click AI Studio launch. Plain-English hover tooltips explain metrics throughout.
+- **Batch Exclusions:** Remove/restore multiple songs or artists, apply once to recalculate, and export a cleaned `.zip`.
+- **Auto-Merged Releases & Artwork:** Duplicate URIs merge automatically. Album art and artist portraits load lazily via `/api/artwork` (Spotify oEmbed, iTunes, Deezer) with memory + IndexedDB caching.
+
+## Quick Start
 
 ```bash
 npm install
-cp .env.example .env.local
-# Optional: add GEMINI_API_KEY to enable live AI Studio insights
+cp .env.example .env.local # Optional: add GEMINI_API_KEY
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and drop your Spotify Extended Streaming History archive, or click **Explore Demo Mode**.
+Visit [http://localhost:3000](http://localhost:3000) and drop your Spotify `.zip` / `.json` files, or click **Explore Demo Mode**.
 
-## Environment Variables
+## Env Vars
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `GEMINI_API_KEY` | No | — | Enables live Gemini responses in AI Studio. |
-| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model used by `/api/ai/insight`. |
+| Variable | Required | Default |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | No | — |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` |
 
 ## Scripts
 
-- `npm run dev` — Start local dev server (Turbopack)
-- `npm run build` — Production build
-- `npm run typecheck` — Run `tsc --noEmit`
+`npm run dev` · `npm run build` · `npm run typecheck`
