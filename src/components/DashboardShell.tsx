@@ -38,6 +38,7 @@ interface DashboardShellProps {
     nextTracks: ExcludedTrackEntry[],
     nextArtists: string[]
   ) => Promise<boolean>;
+  onChangeSessionGap: (minutes: number) => Promise<boolean>;
   onExportCleanedZip: () => void;
   onQuickReupload: (files: File[]) => void;
   onUploadNew: () => void;
@@ -57,6 +58,7 @@ export function DashboardShell({
   onRestoreArtist,
   onRestoreAllTracks,
   onApplyExclusions,
+  onChangeSessionGap,
   onExportCleanedZip,
   onQuickReupload,
   onUploadNew,
@@ -70,7 +72,6 @@ export function DashboardShell({
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const [excludedOpen, setExcludedOpen] = useState(false);
-  const [mergeDuplicates, setMergeDuplicates] = useState(false);
   const [undoToast, setUndoToast] = useState<
     | { kind: "track"; key: string; name: string }
     | { kind: "artist"; name: string }
@@ -217,10 +218,8 @@ export function DashboardShell({
                 wrappedBlindSpot={summary.wrappedBlindSpot[playMode]}
                 years={summary.years}
                 selectedYear={effectiveYear}
-                mergeDuplicates={mergeDuplicates}
-                onToggleMergeDuplicates={() =>
-                  setMergeDuplicates((prev) => !prev)
-                }
+                isRecomputing={isRecomputing}
+                onChangeSessionGap={onChangeSessionGap}
                 onSelectEntity={setSelectedEntity}
               />
             )}
@@ -268,6 +267,8 @@ export function DashboardShell({
       <EntityDetailDrawer
         selected={selectedEntity}
         entityIndex={currentEntityIndex}
+        slice={currentSlice}
+        selectedYear={effectiveYear}
         onClose={() => setSelectedEntity(null)}
         onSelectEntity={setSelectedEntity}
         onLaunchAi={handleLaunchAi}
@@ -292,9 +293,7 @@ export function DashboardShell({
             {isRecomputing ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#22E58B]" />
-                <span className="text-[#FAFAFA]">
-                  Removing from JSON &amp; recalculating…
-                </span>
+                <span className="text-[#FAFAFA]">Recalculating stats…</span>
               </>
             ) : recomputeError ? (
               <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronDown,
@@ -14,12 +14,16 @@ import type { DeepCutsSlice } from "@/types/deepCuts";
 import type { SelectedEntity } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
+import { computeTripsForHomeCountry } from "@/lib/deepCutsAggregator";
 import {
   formatDateShort,
   formatDateTimeShort,
   formatDurationCompact,
 } from "@/lib/format";
+
+const HOME_COUNTRY_STORAGE_KEY = "wavelength-home-country";
 
 interface TravelSilenceSectionProps {
   deepCuts: DeepCutsSlice;
@@ -35,11 +39,56 @@ export function TravelSilenceSection({
   const { travelEras, longestSilence } = deepCuts;
   const [hideBlips, setHideBlips] = useState(true);
   const [showRunnerUps, setShowRunnerUps] = useState(false);
+  const [manualHomeCode, setManualHomeCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(HOME_COUNTRY_STORAGE_KEY);
+      if (saved) setManualHomeCode(saved);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const availableCountries = travelEras.availableCountries ?? [];
+  const activeHomeCode = useMemo(() => {
+    if (
+      manualHomeCode &&
+      availableCountries.some((c) => c.code === manualHomeCode)
+    ) {
+      return manualHomeCode;
+    }
+    return travelEras.homeCountryCode;
+  }, [manualHomeCode, availableCountries, travelEras.homeCountryCode]);
+
+  const activeHomeName = useMemo(() => {
+    const match = availableCountries.find((c) => c.code === activeHomeCode);
+    return match?.name ?? travelEras.homeCountryName ?? null;
+  }, [availableCountries, activeHomeCode, travelEras.homeCountryName]);
+
+  const computedTrips = useMemo(() => {
+    if (travelEras.allCountrySpans && activeHomeCode) {
+      return computeTripsForHomeCountry(
+        travelEras.allCountrySpans,
+        activeHomeCode
+      );
+    }
+    return travelEras.trips;
+  }, [travelEras.allCountrySpans, travelEras.trips, activeHomeCode]);
+
+  const handleHomeCountryChange = (code: string) => {
+    setManualHomeCode(code);
+    try {
+      window.localStorage.setItem(HOME_COUNTRY_STORAGE_KEY, code);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const visibleTrips = hideBlips
-    ? travelEras.trips.filter((t) => !t.isBriefBlip)
-    : travelEras.trips;
-  const blipCount = travelEras.trips.filter((t) => t.isBriefBlip).length;
+    ? computedTrips.filter((t) => !t.isBriefBlip)
+    : computedTrips;
+  const blipCount = computedTrips.filter((t) => t.isBriefBlip).length;
 
   const topGap = longestSilence.topGaps[0] ?? null;
   const runnerUps = longestSilence.topGaps.slice(1);
@@ -61,14 +110,15 @@ export function TravelSilenceSection({
             <div className="flex items-center gap-2">
               <Globe2 className="h-4 w-4 text-[#22E58B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Travel Era Cards
+                  <InfoTooltip text="Stretches where Spotify logged plays from another country outside the one you spend the most listening time in." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
-                  Trips away from primary listening country{" "}
-                  {travelEras.homeCountryName ? (
+                  Trips away from your home country{" "}
+                  {activeHomeName ? (
                     <span className="font-medium text-[#FAFAFA]">
-                      {travelEras.homeCountryName}
+                      {activeHomeName}
                     </span>
                   ) : (
                     "—"
@@ -77,30 +127,53 @@ export function TravelSilenceSection({
               </div>
             </div>
 
-            {blipCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setHideBlips((v) => !v)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  hideBlips
-                    ? "border-[#22E58B]/30 bg-[#22E58B]/10 text-[#22E58B]"
-                    : "border-white/[0.1] bg-[#16161A] text-[#A1A1AA] hover:text-[#FAFAFA]"
-                }`}
-              >
-                {hideBlips
-                  ? `Hiding ${blipCount} brief ${blipCount === 1 ? "blip" : "blips"}`
-                  : `Showing ${blipCount} brief ${blipCount === 1 ? "blip" : "blips"}`}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {availableCountries.length > 1 && (
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#16161A] px-2.5 py-1.5 text-xs text-[#A1A1AA]">
+                  <span>Home:</span>
+                  <select
+                    value={activeHomeCode ?? ""}
+                    onChange={(e) => handleHomeCountryChange(e.target.value)}
+                    className="bg-transparent font-semibold text-[#FAFAFA] outline-none cursor-pointer"
+                  >
+                    {availableCountries.map((c) => (
+                      <option
+                        key={c.code}
+                        value={c.code}
+                        className="bg-[#16161A] text-[#FAFAFA]"
+                      >
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {blipCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHideBlips((v) => !v)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    hideBlips
+                      ? "border-[#22E58B]/30 bg-[#22E58B]/10 text-[#22E58B]"
+                      : "border-white/[0.1] bg-[#16161A] text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {hideBlips
+                    ? `Hiding ${blipCount} brief ${blipCount === 1 ? "blip" : "blips"}`
+                    : `Showing ${blipCount} brief ${blipCount === 1 ? "blip" : "blips"}`}
+                </button>
+              )}
+            </div>
           </div>
 
           {visibleTrips.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-[#16161A]/60 py-10 text-center">
               <MapPin className="mb-2 h-6 w-6 text-[#71717A] opacity-50" />
               <div className="text-xs font-medium text-[#A1A1AA]">
-                {travelEras.trips.length === 0
+                {computedTrips.length === 0
                   ? `Only listened from ${
-                      travelEras.homeCountryName ?? "one country"
+                      activeHomeName ?? "one country"
                     } in ${scopeLabel.toLowerCase()}.`
                   : "All detected country switches were brief blips (<2 days & <10 plays)."}
               </div>
@@ -186,8 +259,9 @@ export function TravelSilenceSection({
             <div className="flex items-center gap-2">
               <PauseCircle className="h-4 w-4 text-[#F5A623]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Longest Silence &amp; Comeback Track
+                  <InfoTooltip text="Your longest stretch without playing any music, along with the very first song you played when you came back." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   Widest gap between consecutive valid plays ({scopeLabel})

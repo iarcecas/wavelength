@@ -13,6 +13,9 @@ import {
   YAxis,
 } from "recharts";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Crown,
   Pause,
   Play,
@@ -264,7 +267,7 @@ export function TimelineTab({
                   Life Eras Timeline
                 </h2>
                 <p className="text-xs text-[#71717A]">
-                  Click any milestone dot on the chart to jump to its era card below
+                  Click any milestone dot on the chart to highlight its node in the flow graph
                 </p>
               </div>
             </div>
@@ -376,66 +379,241 @@ export function TimelineTab({
             </ResponsiveContainer>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {lifeEras.map((era) => {
-              const eraId = `${era.month}-${era.type}`;
-              const isHighlighted = highlightedEraId === eraId;
-              const isSurge = era.type === "volume_surge";
-              const isCrown = era.type === "crown_change";
-              return (
-                <button
-                  key={eraId}
-                  id={`era-card-${eraId}`}
-                  type="button"
-                  onClick={() =>
-                    era.topArtist && era.topArtist !== "—"
-                      ? onSelectEntity({ kind: "artist", key: era.topArtist })
-                      : undefined
-                  }
-                  className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-300 ${
-                    isHighlighted
-                      ? isSurge
-                        ? "border-[#F5A623] bg-[#F5A623]/[0.1] ring-2 ring-[#F5A623]/40 shadow-[0_0_24px_rgba(245,166,35,0.2)]"
-                        : "border-[#22E58B] bg-[#22E58B]/[0.1] ring-2 ring-[#22E58B]/40 shadow-[0_0_24px_rgba(34,229,139,0.2)]"
-                      : "border-white/[0.07] bg-[#16161A] hover:border-white/[0.16] hover:bg-[#1C1C22]"
-                  }`}
-                >
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                          isSurge
-                            ? "bg-[#F5A623]/12 text-[#F5A623]"
-                            : isCrown
-                            ? "bg-[#22E58B]/12 text-[#22E58B]"
-                            : "bg-white/[0.08] text-[#FAFAFA]"
-                        }`}
-                      >
-                        {isSurge ? (
-                          <TrendingUp className="h-2.5 w-2.5" />
-                        ) : (
-                          <Crown className="h-2.5 w-2.5" />
-                        )}
-                        {isSurge
-                          ? "Volume Surge"
+          {/* Connected Node-and-Arrow Era Flow Graph (4 nodes per row, serpentine flow) */}
+          <div className="rounded-xl border border-white/[0.06] bg-[#0E0E11] p-4 sm:p-5">
+            {/* Desktop (lg+): 4 nodes per row with true snake arrows */}
+            <div className="hidden lg:flex lg:flex-col">
+              {(() => {
+                const PER_ROW = 4;
+                const rows: LifeEra[][] = [];
+                for (let i = 0; i < lifeEras.length; i += PER_ROW) {
+                  rows.push(lifeEras.slice(i, i + PER_ROW));
+                }
+
+                return rows.map((row, rowIdx) => {
+                  const isReversed = rowIdx % 2 === 1;
+                  const hasNextRow = rowIdx < rows.length - 1;
+                  const slots: Array<{ era: LifeEra; globalIdx: number } | null> =
+                    new Array(PER_ROW).fill(null);
+
+                  row.forEach((era, pos) => {
+                    const col = isReversed ? PER_ROW - 1 - pos : pos;
+                    slots[col] = { era, globalIdx: rowIdx * PER_ROW + pos };
+                  });
+
+                  const connectorCol = isReversed ? 0 : PER_ROW - 1;
+
+                  return (
+                    <div key={`era-row-${rowIdx}`} className="flex flex-col">
+                      <div className="grid grid-cols-4 gap-x-7">
+                        {slots.map((slot, colIdx) => {
+                          if (!slot) {
+                            return <div key={`empty-${rowIdx}-${colIdx}`} />;
+                          }
+                          const { era, globalIdx } = slot;
+                          const eraId = `${era.month}-${era.type}`;
+                          const isHighlighted = highlightedEraId === eraId;
+                          const isSurge = era.type === "volume_surge";
+                          const isCrown = era.type === "crown_change";
+                          const isLastOverall = globalIdx === lifeEras.length - 1;
+                          const isRowEnd = isReversed
+                            ? colIdx === 0
+                            : colIdx === PER_ROW - 1;
+                          const showSideArrow = !isLastOverall && !isRowEnd;
+
+                          return (
+                            <div key={eraId} className="relative flex items-stretch">
+                              <button
+                                id={`era-card-${eraId}`}
+                                type="button"
+                                onClick={() =>
+                                  era.topArtist && era.topArtist !== "—"
+                                    ? onSelectEntity({
+                                        kind: "artist",
+                                        key: era.topArtist,
+                                      })
+                                    : undefined
+                                }
+                                className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 ${
+                                  isHighlighted
+                                    ? isSurge
+                                      ? "border-[#F5A623] bg-[#F5A623]/[0.1] ring-2 ring-[#F5A623]/40 shadow-[0_0_20px_rgba(245,166,35,0.18)]"
+                                      : "border-[#22E58B] bg-[#22E58B]/[0.1] ring-2 ring-[#22E58B]/40 shadow-[0_0_20px_rgba(34,229,139,0.18)]"
+                                    : isSurge
+                                    ? "border-[#F5A623]/25 bg-[#16161A] hover:border-[#F5A623]/50 hover:bg-[#1C1C22]"
+                                    : isCrown
+                                    ? "border-[#22E58B]/20 bg-[#16161A] hover:border-[#22E58B]/45 hover:bg-[#1C1C22]"
+                                    : "border-white/[0.1] bg-[#16161A] hover:border-white/[0.2] hover:bg-[#1C1C22]"
+                                }`}
+                              >
+                                <Artwork
+                                  variant="artist"
+                                  size="sm"
+                                  name={era.topArtist}
+                                  artist={era.topArtist}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                                        isSurge
+                                          ? "bg-[#F5A623]/15 text-[#F5A623]"
+                                          : isCrown
+                                          ? "bg-[#22E58B]/15 text-[#22E58B]"
+                                          : "bg-white/[0.1] text-[#FAFAFA]"
+                                      }`}
+                                    >
+                                      {isSurge ? (
+                                        <TrendingUp className="h-2.5 w-2.5" />
+                                      ) : (
+                                        <Crown className="h-2.5 w-2.5" />
+                                      )}
+                                      {isSurge
+                                        ? "Surge"
+                                        : isCrown
+                                        ? "Crown"
+                                        : "Start"}
+                                    </span>
+                                    <span className="tabular-nums text-[10px] text-[#71717A]">
+                                      {formatMonthShort(era.month)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 truncate text-xs font-bold text-[#FAFAFA] transition-colors group-hover:text-[#22E58B]">
+                                    {era.title}
+                                  </div>
+                                  <div className="truncate text-[10px] text-[#A1A1AA]">
+                                    {isSurge
+                                      ? era.topArtist
+                                      : isCrown && era.prevArtist
+                                      ? `Overtook ${era.prevArtist}`
+                                      : `${Math.round(era.ms / 60000).toLocaleString()} min`}
+                                  </div>
+                                </div>
+                              </button>
+
+                              {showSideArrow && !isReversed && (
+                                <span
+                                  aria-hidden
+                                  className="pointer-events-none absolute -right-5 top-1/2 -translate-y-1/2 text-[#52525B]"
+                                >
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </span>
+                              )}
+                              {showSideArrow && isReversed && (
+                                <span
+                                  aria-hidden
+                                  className="pointer-events-none absolute -left-5 top-1/2 -translate-y-1/2 text-[#52525B]"
+                                >
+                                  <ArrowLeft className="h-3.5 w-3.5" />
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {hasNextRow && (
+                        <div className="grid grid-cols-4 gap-x-7 py-2">
+                          {new Array(PER_ROW).fill(null).map((_, colIdx) => (
+                            <div
+                              key={`down-${rowIdx}-${colIdx}`}
+                              className="flex justify-center"
+                            >
+                              {colIdx === connectorCol && (
+                                <ArrowDown
+                                  aria-hidden
+                                  className="h-3.5 w-3.5 text-[#52525B]"
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            {/* Mobile & Tablet (< lg): clean vertical flow */}
+            <div className="flex flex-col items-stretch lg:hidden">
+              {lifeEras.map((era, idx) => {
+                const eraId = `${era.month}-${era.type}`;
+                const isHighlighted = highlightedEraId === eraId;
+                const isSurge = era.type === "volume_surge";
+                const isCrown = era.type === "crown_change";
+                const hasNext = idx < lifeEras.length - 1;
+                return (
+                  <div key={`mob-${eraId}`} className="flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        era.topArtist && era.topArtist !== "—"
+                          ? onSelectEntity({ kind: "artist", key: era.topArtist })
+                          : undefined
+                      }
+                      className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 ${
+                        isHighlighted
+                          ? isSurge
+                            ? "border-[#F5A623] bg-[#F5A623]/[0.1] ring-2 ring-[#F5A623]/40 shadow-[0_0_20px_rgba(245,166,35,0.18)]"
+                            : "border-[#22E58B] bg-[#22E58B]/[0.1] ring-2 ring-[#22E58B]/40 shadow-[0_0_20px_rgba(34,229,139,0.18)]"
+                          : isSurge
+                          ? "border-[#F5A623]/25 bg-[#16161A] hover:border-[#F5A623]/50 hover:bg-[#1C1C22]"
                           : isCrown
-                          ? "Crown Change"
-                          : "Era Start"}
-                      </span>
-                      <span className="tabular-nums text-[11px] text-[#71717A]">
-                        {formatMonthLabel(era.month)}
-                      </span>
-                    </div>
-                    <div className="text-sm font-bold text-[#FAFAFA]">
-                      {era.title}
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-                      {era.subtitle}
-                    </p>
+                          ? "border-[#22E58B]/20 bg-[#16161A] hover:border-[#22E58B]/45 hover:bg-[#1C1C22]"
+                          : "border-white/[0.1] bg-[#16161A] hover:border-white/[0.2] hover:bg-[#1C1C22]"
+                      }`}
+                    >
+                      <Artwork
+                        variant="artist"
+                        size="sm"
+                        name={era.topArtist}
+                        artist={era.topArtist}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                              isSurge
+                                ? "bg-[#F5A623]/15 text-[#F5A623]"
+                                : isCrown
+                                ? "bg-[#22E58B]/15 text-[#22E58B]"
+                                : "bg-white/[0.1] text-[#FAFAFA]"
+                            }`}
+                          >
+                            {isSurge ? (
+                              <TrendingUp className="h-2.5 w-2.5" />
+                            ) : (
+                              <Crown className="h-2.5 w-2.5" />
+                            )}
+                            {isSurge ? "Surge" : isCrown ? "Crown" : "Start"}
+                          </span>
+                          <span className="tabular-nums text-[10px] text-[#71717A]">
+                            {formatMonthShort(era.month)}
+                          </span>
+                        </div>
+                        <div className="mt-1 truncate text-xs font-bold text-[#FAFAFA] transition-colors group-hover:text-[#22E58B]">
+                          {era.title}
+                        </div>
+                        <div className="truncate text-[10px] text-[#A1A1AA]">
+                          {isSurge
+                            ? era.topArtist
+                            : isCrown && era.prevArtist
+                            ? `Overtook ${era.prevArtist}`
+                            : `${Math.round(era.ms / 60000).toLocaleString()} min`}
+                        </div>
+                      </div>
+                    </button>
+                    {hasNext && (
+                      <ArrowDown
+                        aria-hidden
+                        className="my-1.5 h-3.5 w-3.5 text-[#52525B]"
+                      />
+                    )}
                   </div>
-                </button>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </SpotlightCard>
       </RevealSection>

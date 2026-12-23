@@ -116,6 +116,7 @@ export type WorkerIncomingMessage =
   | {
       type: "parse";
       files: File[];
+      sessionGapMinutes?: number;
     }
   | {
       type: "recompute";
@@ -123,6 +124,7 @@ export type WorkerIncomingMessage =
       excludedArtists?: string[];
       sourceName: string;
       isDemo: boolean;
+      sessionGapMinutes?: number;
     }
   | {
       type: "export_cleaned_zip";

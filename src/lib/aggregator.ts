@@ -335,7 +335,8 @@ function buildSlice(
   mode: PlayMode,
   cutoffMs: number,
   homeCountryCode: string | null,
-  globalFirstEverMap: Map<string, number>
+  globalFirstEverMap: Map<string, number>,
+  sessionGapMs: number
 ): SummarySlice {
   const artistMap = new Map<string, ArtistAgg>();
   const trackMap = new Map<string, TrackAgg>();
@@ -939,6 +940,7 @@ function buildSlice(
       filteredEvents: filteredChrono,
       homeCountryCode,
       globalFirstEverMap,
+      sessionGapMs,
     }),
   };
 }
@@ -989,55 +991,78 @@ function buildLifeEras(monthlyTimeline: MonthlyPoint[]): LifeEra[] {
   eras.push({
     month: first.month,
     type: "era_start",
-    title: `The ${first.topArtist} Opening Chapter`,
-    subtitle: `First recorded era led by ${first.topArtist} (${Math.round(first.ms / 60000).toLocaleString()} min that month).`,
+    title: first.topArtist,
+    subtitle: `First recorded era · ${Math.round(first.ms / 60000).toLocaleString()} min`,
     topArtist: first.topArtist,
     ms: first.ms,
   });
 
-  let prevArtist = first.topArtist;
+  let crownedArtist = first.topArtist;
   let prevMs = first.ms;
 
   for (let i = 1; i < monthlyTimeline.length; i++) {
     const cur = monthlyTimeline[i];
     const crownChanged =
-      cur.topArtist !== prevArtist &&
+      cur.topArtist !== crownedArtist &&
       cur.topArtistMs > 0 &&
       cur.ms >= 60 * 60 * 1000;
     const surgePct = prevMs > 0 ? ((cur.ms - prevMs) / prevMs) * 100 : 0;
-    const volumeSurge = prevMs >= 120 * 60 * 1000 && surgePct >= 65 && cur.ms >= 300 * 60 * 1000;
+    const volumeSurge =
+      prevMs >= 120 * 60 * 1000 && surgePct >= 65 && cur.ms >= 300 * 60 * 1000;
 
     if (crownChanged) {
       eras.push({
         month: cur.month,
         type: "crown_change",
-        title: `${cur.topArtist} Takes the Crown`,
-        subtitle: `Overtook ${prevArtist} in ${formatMonthLabel(cur.month)} with ${Math.round(cur.topArtistMs / 60000).toLocaleString()} min.`,
+        title: cur.topArtist,
+        subtitle: `Overtook ${crownedArtist}`,
         topArtist: cur.topArtist,
-        prevArtist,
+        prevArtist: crownedArtist,
         ms: cur.ms,
       });
+      crownedArtist = cur.topArtist;
     } else if (volumeSurge) {
       eras.push({
         month: cur.month,
         type: "volume_surge",
-        title: `Listening Surge (+${Math.round(surgePct)}%)`,
-        subtitle: `Volume jumped to ${Math.round(cur.ms / 60000).toLocaleString()} min in ${formatMonthLabel(cur.month)}, soundtracked by ${cur.topArtist}.`,
+        title: `Surge +${Math.round(surgePct)}%`,
+        subtitle: `${Math.round(cur.ms / 60000).toLocaleString()} min · led by ${cur.topArtist}`,
         topArtist: cur.topArtist,
         ms: cur.ms,
         changePct: Math.round(surgePct),
       });
     }
 
-    prevArtist = cur.topArtist;
     prevMs = cur.ms;
   }
 
   // Keep the most impactful eras if very long history
-  if (eras.length > 24) {
-    return [eras[0], ...eras.slice(1).filter((_, i, arr) => i % Math.ceil(arr.length / 22) === 0 || i === arr.length - 1)];
+  let result = eras;
+  if (eras.length > 20) {
+    result = [
+      eras[0],
+      ...eras
+        .slice(1)
+        .filter(
+          (_, i, arr) => i % Math.ceil(arr.length / 18) === 0 || i === arr.length - 1
+        ),
+    ];
   }
-  return eras;
+
+  // Re-link every crown_change node directly to the immediately preceding displayed node's leader
+  const cleaned: LifeEra[] = [result[0]];
+  let lastLeader = result[0].topArtist;
+  for (let i = 1; i < result.length; i++) {
+    const e = result[i];
+    if (e.type === "crown_change") {
+      if (e.topArtist === lastLeader) continue;
+      e.prevArtist = lastLeader;
+      e.subtitle = `Overtook ${lastLeader}`;
+    }
+    cleaned.push(e);
+    lastLeader = e.topArtist;
+  }
+  return cleaned;
 }
 
 function buildEntityIndex(
@@ -1389,6 +1414,7 @@ export function buildUserListeningSummary(params: {
   isDemo: boolean;
   excludedTracks?: ExcludedTrackEntry[];
   excludedArtists?: string[];
+  sessionGapMinutes?: number;
 }): UserListeningSummaryV1 {
   const {
     events: rawEvents,
@@ -1398,7 +1424,14 @@ export function buildUserListeningSummary(params: {
     isDemo,
     excludedTracks = [],
     excludedArtists = [],
+    sessionGapMinutes = 15,
   } = params;
+
+  const clampedGapMinutes =
+    Number.isFinite(sessionGapMinutes)
+      ? Math.min(180, Math.max(1, Math.round(sessionGapMinutes)))
+      : 15;
+  const sessionGapMs = clampedGapMinutes * 60_000;
 
   // Sort chronologically by endMs (`ts`) so all gap/session/discovery math is exact
   const events = [...rawEvents].sort((a, b) => a.tsMs - b.tsMs);
@@ -1426,7 +1459,7 @@ export function buildUserListeningSummary(params: {
 
   const homeCountryCode = getGlobalHomeCountry(events);
   const globalFirstEverMap = getGlobalFirstEverTrackMap(events);
-  const dcLookup = buildEntityDeepCutsLookup(events);
+  const dcLookup = buildEntityDeepCutsLookup(events, sessionGapMs);
   const dupMeta = buildGlobalDuplicateMeta(events);
 
   const modes: PlayMode[] = ["valid30s", "allRows"];
@@ -1453,7 +1486,8 @@ export function buildUserListeningSummary(params: {
       mode,
       cutoffMs,
       homeCountryCode,
-      globalFirstEverMap
+      globalFirstEverMap,
+      sessionGapMs
     );
     slices[mode].all = allSlice;
 
@@ -1464,7 +1498,8 @@ export function buildUserListeningSummary(params: {
         mode,
         cutoffMs,
         homeCountryCode,
-        globalFirstEverMap
+        globalFirstEverMap,
+        sessionGapMs
       );
     }
 
@@ -1474,7 +1509,7 @@ export function buildUserListeningSummary(params: {
   }
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     generatedAt: new Date().toISOString(),
     isDemo,
     sourceName,

@@ -21,6 +21,7 @@ import {
 import type { SelectedEntity, SummarySlice } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import {
   formatDateShort,
@@ -422,6 +423,7 @@ export function HabitsTab({
             <h2 className="text-base font-bold tracking-tight text-[#FAFAFA]">
               Shuffle vs. Purist Gauge
             </h2>
+            <InfoTooltip text="Compares how often you listened on Shuffle versus playing albums and playlists in their original order." />
           </div>
 
           <div className="mb-6">
@@ -560,7 +562,10 @@ export function HabitsTab({
                     Skip Rate
                   </th>
                   <th className="py-2.5 text-right font-medium">
-                    Avg Before Skip
+                    <span className="inline-flex items-center justify-end gap-1">
+                      Avg Before Skip
+                      <InfoTooltip text="Average time you listened to this song or artist before hitting skip." />
+                    </span>
                   </th>
                 </tr>
               </thead>

@@ -1,6 +1,6 @@
 "use client";
 
-import { GitMerge, Globe2, Layers, Library, SkipForward } from "lucide-react";
+import { Globe2, Layers, Library, SkipForward } from "lucide-react";
 import type {
   AttentionSpanData,
   DeepCutsSlice,
@@ -18,8 +18,8 @@ interface DeepCutsTabProps {
   wrappedBlindSpot: Record<string, WrappedYearData>;
   years: string[];
   selectedYear: string;
-  mergeDuplicates: boolean;
-  onToggleMergeDuplicates: () => void;
+  isRecomputing: boolean;
+  onChangeSessionGap: (minutes: number) => Promise<boolean>;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
@@ -36,8 +36,8 @@ export function DeepCutsTab({
   wrappedBlindSpot,
   years,
   selectedYear,
-  mergeDuplicates,
-  onToggleMergeDuplicates,
+  isRecomputing,
+  onChangeSessionGap,
   onSelectEntity,
 }: DeepCutsTabProps) {
   const scopeLabel = selectedYear === "all" ? "All Time" : selectedYear;
@@ -51,42 +51,28 @@ export function DeepCutsTab({
 
   return (
     <div className="space-y-10">
-      {/* Section Anchor Pills & Global Merge Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#111114] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {SECTION_LINKS.map((link) => {
-            const Icon = link.icon;
-            return (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => scrollTo(link.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#16161A] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:border-[#22E58B]/35 hover:text-[#FAFAFA]"
-              >
-                <Icon className="h-3.5 w-3.5 text-[#22E58B]" />
-                {link.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={onToggleMergeDuplicates}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            mergeDuplicates
-              ? "border-[#22E58B]/40 bg-[#22E58B]/12 text-[#22E58B]"
-              : "border-white/[0.08] bg-[#16161A] text-[#A1A1AA] hover:text-[#FAFAFA]"
-          }`}
-        >
-          <GitMerge className="h-3.5 w-3.5" />
-          Merge releases: {mergeDuplicates ? "ON" : "OFF"}
-        </button>
+      {/* Section Anchor Pills */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#111114] px-4 py-3">
+        {SECTION_LINKS.map((link) => {
+          const Icon = link.icon;
+          return (
+            <button
+              key={link.id}
+              type="button"
+              onClick={() => scrollTo(link.id)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#16161A] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:border-[#22E58B]/35 hover:text-[#FAFAFA]"
+            >
+              <Icon className="h-3.5 w-3.5 text-[#22E58B]" />
+              {link.label}
+            </button>
+          );
+        })}
       </div>
 
       <SessionsFlowSection
         deepCuts={deepCuts}
-        mergeDuplicates={mergeDuplicates}
+        isRecomputing={isRecomputing}
+        onChangeSessionGap={onChangeSessionGap}
         onSelectEntity={onSelectEntity}
       />
 
@@ -99,7 +85,6 @@ export function DeepCutsTab({
       <AlbumDiscoverySection
         deepCuts={deepCuts}
         selectedYear={selectedYear}
-        mergeDuplicates={mergeDuplicates}
         onSelectEntity={onSelectEntity}
       />
 
@@ -109,8 +94,6 @@ export function DeepCutsTab({
         wrappedBlindSpot={wrappedBlindSpot}
         years={years}
         selectedYear={selectedYear}
-        mergeDuplicates={mergeDuplicates}
-        onToggleMergeDuplicates={onToggleMergeDuplicates}
         onSelectEntity={onSelectEntity}
       />
     </div>

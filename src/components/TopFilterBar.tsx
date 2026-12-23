@@ -14,6 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import type { ActiveTab, PlayMode } from "@/types/summary";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 
 interface TopFilterBarProps {
   activeTab: ActiveTab;
@@ -210,29 +211,35 @@ export function TopFilterBar({
             })}
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
-            {(
-              [
-                { id: "valid30s", label: "30s+ Plays" },
-                { id: "allRows", label: "All Rows" },
-              ] as const
-            ).map((mode) => {
-              const active = playMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => onPlayModeChange(mode.id)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    active
-                      ? "bg-white/[0.12] text-[#FAFAFA]"
-                      : "text-[#71717A] hover:text-[#A1A1AA]"
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <InfoTooltip
+              title="30s+ Plays vs. All Rows"
+              text="30s+ Plays only counts songs played for at least 30 seconds (like Spotify's stream rule). All Rows includes quick skips under 30 seconds."
+            />
+            <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
+              {(
+                [
+                  { id: "valid30s", label: "30s+ Plays" },
+                  { id: "allRows", label: "All Rows" },
+                ] as const
+              ).map((mode) => {
+                const active = playMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => onPlayModeChange(mode.id)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      active
+                        ? "bg-white/[0.12] text-[#FAFAFA]"
+                        : "text-[#71717A] hover:text-[#A1A1AA]"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

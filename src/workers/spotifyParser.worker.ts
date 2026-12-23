@@ -96,8 +96,13 @@ self.onmessage = async (event: MessageEvent<WorkerIncomingMessage>) => {
   if (!event.data) return;
 
   if (event.data.type === "recompute") {
-    const { excludedTracks, excludedArtists = [], sourceName, isDemo } =
-      event.data;
+    const {
+      excludedTracks,
+      excludedArtists = [],
+      sourceName,
+      isDemo,
+      sessionGapMinutes,
+    } = event.data;
     try {
       const storedFiles = await loadStoredJsonFiles();
       if (!storedFiles || storedFiles.length === 0) {
@@ -147,6 +152,7 @@ self.onmessage = async (event: MessageEvent<WorkerIncomingMessage>) => {
         isDemo,
         excludedTracks,
         excludedArtists,
+        sessionGapMinutes,
       });
 
       post({ type: "result", summary, removedRowsCount });
@@ -362,6 +368,7 @@ self.onmessage = async (event: MessageEvent<WorkerIncomingMessage>) => {
       sourceName: sourceLabel,
       isDemo: false,
       excludedTracks: [],
+      sessionGapMinutes: event.data.sessionGapMinutes,
     });
 
     await saveStoredJsonFiles(storedFiles);

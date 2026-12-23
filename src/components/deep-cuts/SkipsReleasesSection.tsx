@@ -13,7 +13,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  GitMerge,
   Info,
   SkipForward,
   Sparkles,
@@ -30,6 +29,7 @@ import type {
 import type { SelectedEntity } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { WRAPPED_CUTOFF_PRESETS } from "@/lib/deepCutsAggregator";
 import { formatSeconds } from "@/lib/format";
@@ -40,8 +40,6 @@ interface SkipsReleasesSectionProps {
   wrappedBlindSpot: Record<string, WrappedYearData>;
   years: string[];
   selectedYear: string;
-  mergeDuplicates: boolean;
-  onToggleMergeDuplicates: () => void;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
@@ -53,19 +51,15 @@ const CUTOFF_LABELS: Record<WrappedCutoffPreset, string> = {
   "11-30": "Nov 30",
 };
 
-const SPLIT_COLORS = ["#22E58B", "#F5A623", "#38BDF8", "#A78BFA", "#FF6B6B"];
-
 export function SkipsReleasesSection({
   deepCuts,
   attentionSpan,
   wrappedBlindSpot,
   years,
   selectedYear,
-  mergeDuplicates,
-  onToggleMergeDuplicates,
   onSelectEntity,
 }: SkipsReleasesSectionProps) {
-  const { skipTiming, duplicateSplits } = deepCuts;
+  const { skipTiming } = deepCuts;
   const wrappedYears = useMemo(
     () => Object.keys(wrappedBlindSpot).sort(),
     [wrappedBlindSpot]
@@ -139,8 +133,9 @@ export function SkipsReleasesSection({
             <div className="flex items-center gap-2">
               <SkipForward className="h-4 w-4 text-[#FF6B6B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Instant Veto vs. Outro Skipper
+                  <InfoTooltip text="Instant Veto = skipped under 10 seconds. Mid-Track Bail = skipped between 10s and 90s. Outro Skipper = listened past 90s before skipping the ending." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   {skipTiming.totalSkips.toLocaleString()} counted skips split by how long you waited
@@ -309,8 +304,9 @@ export function SkipsReleasesSection({
             <div className="flex items-center gap-2">
               <Timer className="h-4 w-4 text-[#22E58B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Attention Span Over Time
+                  <InfoTooltip text="Shows your average listen length (green bars) next to your skip rate (red line) year by year to spot patience trends." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   All-time average play duration (seconds) vs. annual skip rate %
@@ -414,8 +410,9 @@ export function SkipsReleasesSection({
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#F5A623]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   The &ldquo;Wrapped Blind Spot&rdquo;
+                  <InfoTooltip text="Spotify Wrapped usually stops counting around mid-November. This compares your Top 5 before that cutoff against the full calendar year." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   Compare Jan 1–{CUTOFF_LABELS[cutoffPreset]} against the full year (incl. late Nov &amp; Dec)
@@ -638,107 +635,6 @@ export function SkipsReleasesSection({
                   </div>
                 </motion.div>
               </AnimatePresence>
-            </div>
-          )}
-        </SpotlightCard>
-      </RevealSection>
-
-      {/* 14. Duplicate / Clean-vs-Explicit Splits */}
-      <RevealSection delay={0.09}>
-        <SpotlightCard className="p-5 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <GitMerge className="h-4 w-4 text-[#22E58B]" />
-              <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
-                  Duplicate &amp; Release Splits
-                </h3>
-                <p className="text-xs text-[#71717A]">
-                  {duplicateSplits.totalFragmentedTracks} tracks split across multiple URIs (single / deluxe / clean)
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggleMergeDuplicates}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
-                mergeDuplicates
-                  ? "border-[#22E58B]/40 bg-[#22E58B]/12 text-[#22E58B]"
-                  : "border-white/[0.1] bg-[#16161A] text-[#A1A1AA] hover:text-[#FAFAFA]"
-              }`}
-            >
-              <GitMerge className="h-3.5 w-3.5" />
-              Merge duplicate releases: {mergeDuplicates ? "ON" : "OFF"}
-            </button>
-          </div>
-
-          {duplicateSplits.splits.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#71717A]">
-              No duplicate URI splits detected in this date slice.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {duplicateSplits.splits.slice(0, 8).map((sp) => (
-                <div
-                  key={sp.normalizedKey}
-                  className="rounded-xl border border-white/[0.06] bg-[#16161A] p-4"
-                >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSelectEntity({ kind: "track", key: sp.primaryKey })
-                      }
-                      className="min-w-0 text-left transition-colors hover:text-[#22E58B]"
-                    >
-                      <div className="truncate text-sm font-semibold text-[#FAFAFA]">
-                        {sp.name}
-                      </div>
-                      <div className="truncate text-xs text-[#71717A]">
-                        {sp.artist} · {sp.totalPlays} combined plays
-                      </div>
-                    </button>
-                    <span className="tabular-nums shrink-0 rounded-full bg-[#F5A623]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#F5A623]">
-                      {sp.uriCount} URIs
-                    </span>
-                  </div>
-
-                  {/* Horizontal split bar */}
-                  <div className="mb-2 flex h-2.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                    {sp.variants.map((v, vi) => (
-                      <div
-                        key={v.uri}
-                        style={{
-                          width: `${(v.plays / sp.totalPlays) * 100}%`,
-                          backgroundColor: SPLIT_COLORS[vi % SPLIT_COLORS.length],
-                        }}
-                        title={`${v.album}: ${v.plays} plays`}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {sp.variants.map((v, vi) => (
-                      <span
-                        key={v.uri}
-                        className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]"
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{
-                            backgroundColor: SPLIT_COLORS[vi % SPLIT_COLORS.length],
-                          }}
-                        />
-                        <span className="max-w-[180px] truncate">{v.album}</span>
-                        <span className="tabular-nums text-[#71717A]">
-                          ({v.plays})
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
             </div>
           )}
         </SpotlightCard>

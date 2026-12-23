@@ -26,7 +26,7 @@ import type {
 } from "@/types/deepCuts";
 import { formatMonthShort, formatReasonLabel } from "@/lib/format";
 
-export const SESSION_GAP_MS = 30 * 60 * 1000; // 30 minutes
+export const SESSION_GAP_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_PLAY_EST_MS = 20 * 60 * 1000; // Cap estimated single-track duration so glitched rows don't bridge sessions
 const MAX_SESSION_TRACKLIST = 80;
 const MANUAL_START_REASONS = new Set([
@@ -84,6 +84,70 @@ export function getGlobalHomeCountry(events: SanitizedMusicEvent[]): string | nu
     }
   }
   return bestCode;
+}
+
+export function computeTripsForHomeCountry(
+  allCountrySpans: TravelEraItem[],
+  homeCountryCode: string | null
+): TravelEraItem[] {
+  if (!homeCountryCode || allCountrySpans.length === 0) return [];
+  const chronological = [...allCountrySpans].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate)
+  );
+  const merged: TravelEraItem[] = [];
+  let sawRealHome = false;
+
+  for (const span of chronological) {
+    if (span.countryCode === homeCountryCode) {
+      if (span.plays > 3 || span.days > 1) {
+        sawRealHome = true;
+      }
+      continue;
+    }
+
+    const last = merged[merged.length - 1];
+    if (last && last.countryCode === span.countryCode && !sawRealHome) {
+      const lastEndMs = Date.parse(`${last.endDate}T00:00:00Z`);
+      const nextStartMs = Date.parse(`${span.startDate}T00:00:00Z`);
+      const gapDays = Math.round((nextStartMs - lastEndMs) / 86_400_000);
+
+      if (gapDays <= 5) {
+        const startMs = Date.parse(`${last.startDate}T00:00:00Z`);
+        const endMs = Date.parse(`${span.endDate}T00:00:00Z`);
+        last.endDate = span.endDate;
+        last.days = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+        last.plays += span.plays;
+        last.totalMs += span.totalMs;
+        last.isBriefBlip = last.days < 2 && last.plays < 10;
+
+        const trackMap = new Map<
+          string,
+          { key: string; name: string; artist: string; plays: number }
+        >();
+        for (const t of last.topTracks) {
+          trackMap.set(t.key, { ...t });
+        }
+        for (const t of span.topTracks) {
+          const existing = trackMap.get(t.key);
+          if (existing) existing.plays += t.plays;
+          else trackMap.set(t.key, { ...t });
+        }
+        last.topTracks = Array.from(trackMap.values())
+          .sort((a, b) => b.plays - a.plays)
+          .slice(0, 3);
+        sawRealHome = false;
+        continue;
+      }
+    }
+
+    merged.push({
+      ...span,
+      topTracks: span.topTracks.map((t) => ({ ...t })),
+    });
+    sawRealHome = false;
+  }
+
+  return merged.sort((a, b) => b.startDate.localeCompare(a.startDate));
 }
 
 export function getGlobalFirstEverTrackMap(
@@ -163,7 +227,8 @@ export interface EntityDeepCutsLookup {
 }
 
 export function buildEntityDeepCutsLookup(
-  sortedEvents: SanitizedMusicEvent[]
+  sortedEvents: SanitizedMusicEvent[],
+  sessionGapMs: number = SESSION_GAP_MS
 ): EntityDeepCutsLookup {
   const trackRunItBack = new Map<string, number>();
   const trackOnDemand = new Map<string, { clickrow: number; total: number }>();
@@ -226,7 +291,7 @@ export function buildEntityDeepCutsLookup(
     if (i > 0) {
       const prev = sortedEvents[i - 1];
       const gapMs = Math.max(0, ev.startMs - prev.tsMs);
-      if (gapMs < SESSION_GAP_MS) {
+      if (gapMs < sessionGapMs) {
         if (prev.trackKey === ev.trackKey) {
           trackRunItBack.set(
             ev.trackKey,
@@ -279,12 +344,14 @@ export function buildDeepCutsSlice(params: {
   filteredEvents: SanitizedMusicEvent[]; // already chronological
   homeCountryCode: string | null;
   globalFirstEverMap: Map<string, number>;
+  sessionGapMs?: number;
 }): DeepCutsSlice {
   const {
     sortedAllAttempts,
     filteredEvents,
     homeCountryCode,
     globalFirstEverMap,
+    sessionGapMs = SESSION_GAP_MS,
   } = params;
 
   // --- 1. Sessions, Playback Pairs, Run It Back, Silence Gaps ---
@@ -471,7 +538,7 @@ export function buildDeepCutsSlice(params: {
       const gapMs = Math.max(0, estStartMs - prev.tsMs);
       const rawEndDiff = ev.tsMs - prev.tsMs;
       const sameSession =
-        gapMs < SESSION_GAP_MS && rawEndDiff <= SESSION_GAP_MS + cappedDur;
+        gapMs < sessionGapMs && rawEndDiff <= sessionGapMs + cappedDur;
 
       if (ev.reasonStart === "backbtn") {
         rewindCount += 1;
@@ -759,91 +826,105 @@ export function buildDeepCutsSlice(params: {
   };
 
   // --- 5. Travel Era Cards ---
-  const trips: TravelEraItem[] = [];
-  if (homeCountryCode) {
-    let curTrip: {
+  const allCountrySpans: TravelEraItem[] = [];
+  const countryTotalsMs = new Map<string, number>();
+
+  {
+    let curSpan: {
       code: string;
       startDate: string;
       endDate: string;
       plays: number;
       totalMs: number;
-      dates: Set<string>;
       tracks: Map<string, { key: string; name: string; artist: string; plays: number }>;
     } | null = null;
 
-    const flushTrip = () => {
-      if (!curTrip) return;
-      const startMs = Date.parse(`${curTrip.startDate}T00:00:00Z`);
-      const endMs = Date.parse(`${curTrip.endDate}T00:00:00Z`);
+    const flushSpan = () => {
+      if (!curSpan) return;
+      const startMs = Date.parse(`${curSpan.startDate}T00:00:00Z`);
+      const endMs = Date.parse(`${curSpan.endDate}T00:00:00Z`);
       const spanDays = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
-      const isBriefBlip = spanDays < 2 && curTrip.plays < 10;
-      const topTracks = Array.from(curTrip.tracks.values())
+      const isBriefBlip = spanDays < 2 && curSpan.plays < 10;
+      const topTracks = Array.from(curSpan.tracks.values())
         .sort((a, b) => b.plays - a.plays)
         .slice(0, 3);
 
-      trips.push({
-        id: `${curTrip.code}-${curTrip.startDate}-${trips.length}`,
-        countryCode: curTrip.code,
-        countryName: formatCountryName(curTrip.code),
-        startDate: curTrip.startDate,
-        endDate: curTrip.endDate,
+      allCountrySpans.push({
+        id: `${curSpan.code}-${curSpan.startDate}-${allCountrySpans.length}`,
+        countryCode: curSpan.code,
+        countryName: formatCountryName(curSpan.code),
+        startDate: curSpan.startDate,
+        endDate: curSpan.endDate,
         days: spanDays,
-        plays: curTrip.plays,
-        totalMs: curTrip.totalMs,
+        plays: curSpan.plays,
+        totalMs: curSpan.totalMs,
         isBriefBlip,
         topTracks,
       });
-      curTrip = null;
+      curSpan = null;
     };
 
     for (let i = 0; i < filteredEvents.length; i++) {
       const ev = filteredEvents[i];
       if (!ev.countryCode || ev.countryCode === "UNKNOWN") continue;
-      if (ev.countryCode === homeCountryCode) {
-        flushTrip();
-        continue;
+      countryTotalsMs.set(
+        ev.countryCode,
+        (countryTotalsMs.get(ev.countryCode) ?? 0) + ev.msPlayed
+      );
+
+      if (curSpan && curSpan.code === ev.countryCode) {
+        const prevEndMs = Date.parse(`${curSpan.endDate}T00:00:00Z`);
+        const curDateMs = Date.parse(`${ev.dateStr}T00:00:00Z`);
+        const gapDays = Math.round((curDateMs - prevEndMs) / 86_400_000);
+        if (gapDays <= 7) {
+          curSpan.endDate = ev.dateStr;
+          curSpan.plays += 1;
+          curSpan.totalMs += ev.msPlayed;
+          const tk = curSpan.tracks.get(ev.trackKey);
+          if (tk) tk.plays += 1;
+          else
+            curSpan.tracks.set(ev.trackKey, {
+              key: ev.trackKey,
+              name: ev.trackName,
+              artist: ev.artistName,
+              plays: 1,
+            });
+          continue;
+        }
       }
-      if (curTrip && curTrip.code === ev.countryCode) {
-        curTrip.endDate = ev.dateStr;
-        curTrip.plays += 1;
-        curTrip.totalMs += ev.msPlayed;
-        curTrip.dates.add(ev.dateStr);
-        const tk = curTrip.tracks.get(ev.trackKey);
-        if (tk) tk.plays += 1;
-        else
-          curTrip.tracks.set(ev.trackKey, {
-            key: ev.trackKey,
-            name: ev.trackName,
-            artist: ev.artistName,
-            plays: 1,
-          });
-      } else {
-        flushTrip();
-        curTrip = {
-          code: ev.countryCode,
-          startDate: ev.dateStr,
-          endDate: ev.dateStr,
-          plays: 1,
-          totalMs: ev.msPlayed,
-          dates: new Set([ev.dateStr]),
-          tracks: new Map([
-            [
-              ev.trackKey,
-              {
-                key: ev.trackKey,
-                name: ev.trackName,
-                artist: ev.artistName,
-                plays: 1,
-              },
-            ],
-          ]),
-        };
-      }
+
+      flushSpan();
+      curSpan = {
+        code: ev.countryCode,
+        startDate: ev.dateStr,
+        endDate: ev.dateStr,
+        plays: 1,
+        totalMs: ev.msPlayed,
+        tracks: new Map([
+          [
+            ev.trackKey,
+            {
+              key: ev.trackKey,
+              name: ev.trackName,
+              artist: ev.artistName,
+              plays: 1,
+            },
+          ],
+        ]),
+      };
     }
-    flushTrip();
+    flushSpan();
   }
 
-  trips.sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const availableCountries = Array.from(countryTotalsMs.entries())
+    .map(([code, totalMs]) => ({
+      code,
+      name: formatCountryName(code),
+      totalMs,
+    }))
+    .sort((a, b) => b.totalMs - a.totalMs);
+
+  const trips = computeTripsForHomeCountry(allCountrySpans, homeCountryCode);
 
   // --- 7. Album Purist vs Cherry-Picker ---
   interface AlbumAgg {
@@ -896,7 +977,7 @@ export function buildDeepCutsSlice(params: {
       const prev = filteredEvents[i - 1];
       const gapMs = Math.max(0, ev.startMs - prev.tsMs);
       if (
-        gapMs < SESSION_GAP_MS &&
+        gapMs < sessionGapMs &&
         prev.artistName.toLowerCase() === ev.artistName.toLowerCase() &&
         prev.albumName.toLowerCase() === ev.albumName.toLowerCase() &&
         prev.normalizedTrackKey !== ev.normalizedTrackKey
@@ -989,6 +1070,7 @@ export function buildDeepCutsSlice(params: {
   }
 
   const depthRaw: DiscographyDepthItem[] = Array.from(artistDepthMap.entries())
+    .filter(([, d]) => d.plays >= 10)
     .map(([artist, d]) => ({
       artist,
       uniqueTracks: d.rawTracks.size,
@@ -996,10 +1078,11 @@ export function buildDeepCutsSlice(params: {
       totalMs: d.ms,
       ratio: d.rawTracks.size > 0 ? d.plays / d.rawTracks.size : 0,
     }))
-    .sort((a, b) => b.uniqueTracks - a.uniqueTracks || b.totalPlays - a.totalPlays)
+    .sort((a, b) => b.ratio - a.ratio || b.totalPlays - a.totalPlays)
     .slice(0, 15);
 
   const depthMerged: DiscographyDepthItem[] = Array.from(artistDepthMap.entries())
+    .filter(([, d]) => d.plays >= 10)
     .map(([artist, d]) => ({
       artist,
       uniqueTracks: d.mergedTracks.size,
@@ -1007,7 +1090,7 @@ export function buildDeepCutsSlice(params: {
       totalMs: d.ms,
       ratio: d.mergedTracks.size > 0 ? d.plays / d.mergedTracks.size : 0,
     }))
-    .sort((a, b) => b.uniqueTracks - a.uniqueTracks || b.totalPlays - a.totalPlays)
+    .sort((a, b) => b.ratio - a.ratio || b.totalPlays - a.totalPlays)
     .slice(0, 15);
 
   // --- 9. Discovery vs Comfort Ratio ---
@@ -1265,7 +1348,7 @@ export function buildDeepCutsSlice(params: {
 
   return {
     sessions: {
-      thresholdMinutes: 30,
+      thresholdMinutes: Math.round(sessionGapMs / 60_000),
       totalSessions: allSessions.length,
       avgSessionMs:
         allSessions.length > 0 ? totalSessionDurationMs / allSessions.length : 0,
@@ -1303,6 +1386,8 @@ export function buildDeepCutsSlice(params: {
     travelEras: {
       homeCountryCode,
       homeCountryName: homeCountryCode ? formatCountryName(homeCountryCode) : null,
+      availableCountries,
+      allCountrySpans,
       trips,
     },
     longestSilence: {

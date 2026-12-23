@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   Clock,
   Disc3,
   Layers,
+  Loader2,
   MousePointerClick,
   Repeat,
   RotateCcw,
@@ -17,6 +18,7 @@ import type { DeepCutsSlice } from "@/types/deepCuts";
 import type { SelectedEntity } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import {
@@ -27,9 +29,12 @@ import {
   formatMinutes,
 } from "@/lib/format";
 
+const SESSION_GAP_PRESETS = [5, 10, 15, 30, 60] as const;
+
 interface SessionsFlowSectionProps {
   deepCuts: DeepCutsSlice;
-  mergeDuplicates: boolean;
+  isRecomputing: boolean;
+  onChangeSessionGap: (minutes: number) => Promise<boolean>;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
@@ -37,30 +42,112 @@ type PairMode = "all" | "autoFlow" | "manual";
 
 export function SessionsFlowSection({
   deepCuts,
-  mergeDuplicates,
+  isRecomputing,
+  onChangeSessionGap,
   onSelectEntity,
 }: SessionsFlowSectionProps) {
   const { sessions, playbackPairs, runItBack, onDemand } = deepCuts;
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const [pairMode, setPairMode] = useState<PairMode>("all");
   const [pairKind, setPairKind] = useState<"tracks" | "artists">("tracks");
+  const [customGap, setCustomGap] = useState<string>(
+    String(sessions.thresholdMinutes)
+  );
 
-  const trackPairsList = mergeDuplicates
-    ? playbackPairs.tracksMerged[pairMode]
-    : playbackPairs.tracksRaw[pairMode];
+  useEffect(() => {
+    setCustomGap(String(sessions.thresholdMinutes));
+  }, [sessions.thresholdMinutes]);
+
+  const parsedCustomGap = Number(customGap);
+  const isCustomGapValid =
+    customGap.trim() !== "" &&
+    Number.isFinite(parsedCustomGap) &&
+    Number.isInteger(parsedCustomGap) &&
+    parsedCustomGap >= 1 &&
+    parsedCustomGap <= 180;
+  const canApplyCustomGap =
+    isCustomGapValid &&
+    parsedCustomGap !== sessions.thresholdMinutes &&
+    !isRecomputing;
+
+  const handleApplyCustomGap = () => {
+    if (!canApplyCustomGap) return;
+    void onChangeSessionGap(parsedCustomGap);
+  };
+
+  const trackPairsList = playbackPairs.tracksMerged[pairMode];
   const artistPairsList = playbackPairs.artists[pairMode];
-  const runList = mergeDuplicates ? runItBack.topMerged : runItBack.topRaw;
+  const runList = runItBack.topMerged;
 
   return (
     <div id="dc-sessions" className="scroll-mt-36 space-y-5">
-      <div className="flex items-center gap-2">
-        <span className="h-2 w-2 rounded-full bg-[#22E58B]" />
-        <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
-          Sessions, Flow &amp; Replays
-        </h2>
-        <span className="text-xs text-[#71717A]">
-          30-minute session gap threshold
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[#22E58B]" />
+          <h2 className="text-lg font-bold tracking-tight text-[#FAFAFA]">
+            Sessions, Flow &amp; Replays
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#111114] px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
+            {isRecomputing ? (
+              <Loader2 className="h-3 w-3 animate-spin text-[#22E58B]" />
+            ) : null}
+            Session gap:
+          </span>
+
+          <div className="flex items-center gap-1">
+            {SESSION_GAP_PRESETS.map((preset) => {
+              const active = sessions.thresholdMinutes === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={isRecomputing}
+                  onClick={() => {
+                    if (!active) void onChangeSessionGap(preset);
+                  }}
+                  className={`tabular-nums rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                    active
+                      ? "bg-[#22E58B] text-[#09090B]"
+                      : "bg-[#16161A] text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {preset}m
+                </button>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleApplyCustomGap();
+            }}
+            className="flex items-center gap-1.5 border-l border-white/[0.08] pl-2"
+          >
+            <input
+              type="number"
+              min={1}
+              max={180}
+              step={1}
+              value={customGap}
+              disabled={isRecomputing}
+              onChange={(e) => setCustomGap(e.target.value)}
+              aria-label="Custom session gap in minutes"
+              className="tabular-nums w-14 rounded-md border border-white/[0.1] bg-[#16161A] px-2 py-0.5 text-[11px] font-semibold text-[#FAFAFA] outline-none focus:border-[#22E58B]/60 disabled:opacity-50"
+            />
+            <span className="text-[11px] text-[#71717A]">min</span>
+            <button
+              type="submit"
+              disabled={!canApplyCustomGap}
+              className="rounded-md bg-[#22E58B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#22E58B] transition-colors hover:bg-[#22E58B]/25 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Apply
+            </button>
+          </form>
+        </div>
       </div>
 
       {/* 1. Marathon Sessions KPIs */}
@@ -68,7 +155,14 @@ export function SessionsFlowSection({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SpotlightCard className="p-5">
             <div className="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
-              <span>Longest Nonstop Marathon</span>
+              <span className="inline-flex items-center gap-1.5">
+                Longest Nonstop Marathon
+                <InfoTooltip
+                  text={`Songs played less than ${sessions.thresholdMinutes} ${
+                    sessions.thresholdMinutes === 1 ? "minute" : "minutes"
+                  } apart count as one session. Duration shows actual music played, not paused gaps.`}
+                />
+              </span>
               <Clock className="h-4 w-4 text-[#22E58B]" />
             </div>
             <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#FAFAFA]">
@@ -110,7 +204,14 @@ export function SessionsFlowSection({
 
           <SpotlightCard accent="amber" className="p-5">
             <div className="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
-              <span>One-Song Visits</span>
+              <span className="inline-flex items-center gap-1.5">
+                One-Song Visits
+                <InfoTooltip
+                  text={`How often you opened Spotify, played just a single song, and stopped for at least ${sessions.thresholdMinutes} ${
+                    sessions.thresholdMinutes === 1 ? "minute" : "minutes"
+                  }.`}
+                />
+              </span>
               <Zap className="h-4 w-4 text-[#F5A623]" />
             </div>
             <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#FAFAFA]">
@@ -126,7 +227,10 @@ export function SessionsFlowSection({
 
           <SpotlightCard className="p-5">
             <div className="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
-              <span>Run It Back Moments</span>
+              <span className="inline-flex items-center gap-1.5">
+                Run It Back Moments
+                <InfoTooltip text="Total times you played the same song twice in a row or pressed the Back button to restart it." />
+              </span>
               <Repeat className="h-4 w-4 text-[#22E58B]" />
             </div>
             <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#FAFAFA]">
@@ -267,8 +371,9 @@ export function SessionsFlowSection({
         <SpotlightCard className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+              <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                 Playback Pairs (&ldquo;Next Up&rdquo; Chains)
+                <InfoTooltip text="Songs or artists played right after each other in the same session. Auto-Flow = started automatically; Manual = you picked the next song." />
               </h3>
               <p className="text-xs text-[#71717A]">
                 Most frequent consecutive transitions inside a session (self-loops counted in Run It Back)
@@ -517,8 +622,9 @@ export function SessionsFlowSection({
             <div className="mb-4 flex items-center gap-2">
               <MousePointerClick className="h-4 w-4 text-[#22E58B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   On-Demand vs. Passive Plays
+                  <InfoTooltip text="On-Demand means you tapped or searched the song yourself. Auto-Flow means Spotify played it automatically after the previous song ended." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   Deliberate <code className="text-[#A1A1AA]">clickrow</code> picks vs. passive <code className="text-[#A1A1AA]">trackdone</code> flow

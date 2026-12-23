@@ -25,20 +25,19 @@ import type { DeepCutsSlice } from "@/types/deepCuts";
 import type { SelectedEntity } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { formatDurationCompact, formatIsoWeekLabel } from "@/lib/format";
 
 interface AlbumDiscoverySectionProps {
   deepCuts: DeepCutsSlice;
   selectedYear: string;
-  mergeDuplicates: boolean;
   onSelectEntity: (entity: SelectedEntity) => void;
 }
 
 export function AlbumDiscoverySection({
   deepCuts,
   selectedYear,
-  mergeDuplicates,
   onSelectEntity,
 }: AlbumDiscoverySectionProps) {
   const { albumDepth, discographyDepth, discoveryVsComfort, weeklyVariety } =
@@ -49,9 +48,7 @@ export function AlbumDiscoverySection({
   const isAllTime = selectedYear === "all";
   const effectiveGranularity = isAllTime ? discGranularity : "month";
 
-  const depthList = mergeDuplicates
-    ? discographyDepth.merged
-    : discographyDepth.raw;
+  const depthList = discographyDepth.merged;
 
   const discSeries =
     effectiveGranularity === "month"
@@ -80,8 +77,9 @@ export function AlbumDiscoverySection({
             <div className="mb-4 flex items-center gap-2">
               <Layers className="h-4 w-4 text-[#22E58B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Album Purist
+                  <InfoTooltip text="Albums you tend to play straight through in order — Shuffle off and letting songs roll naturally from one track to the next." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   Played linearly with sequential <code className="text-[#A1A1AA]">trackdone</code> flow
@@ -145,8 +143,9 @@ export function AlbumDiscoverySection({
             <div className="mb-4 flex items-center gap-2">
               <Disc3 className="h-4 w-4 text-[#F5A623]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Cherry-Picked Albums
+                  <InfoTooltip text="Albums where almost all of your listens went to just one standout track instead of the rest of the album." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   Play volume heavily concentrated into one breakout song
@@ -222,7 +221,7 @@ export function AlbumDiscoverySection({
                   Discography Depth
                 </h3>
                 <p className="text-xs text-[#71717A]">
-                  Artists ranked by unique tracks played ({mergeDuplicates ? "merged releases" : "raw URIs"})
+                  Ranked by average plays per unique song (10+ plays, duplicate releases merged)
                 </p>
               </div>
             </div>
@@ -235,13 +234,16 @@ export function AlbumDiscoverySection({
                   <th className="py-2 pr-3 font-medium">#</th>
                   <th className="py-2 pr-3 font-medium">Artist</th>
                   <th className="py-2 pr-3 text-right font-medium">
+                    <span className="inline-flex items-center justify-end gap-1">
+                      Plays / Track
+                      <InfoTooltip text="Average plays per unique song. Higher means you heavily replay their songs; lower means you spread plays across more of their catalog." />
+                    </span>
+                  </th>
+                  <th className="py-2 pr-3 text-right font-medium">
                     Unique Tracks
                   </th>
                   <th className="py-2 pr-3 text-right font-medium">Plays</th>
-                  <th className="py-2 pr-3 text-right font-medium">Time</th>
-                  <th className="py-2 text-right font-medium">
-                    Plays / Track
-                  </th>
+                  <th className="py-2 text-right font-medium">Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
@@ -269,25 +271,25 @@ export function AlbumDiscoverySection({
                         </span>
                       </div>
                     </td>
-                    <td className="tabular-nums py-2.5 pr-3 text-right font-bold text-[#22E58B]">
+                    <td className="py-2.5 pr-3 text-right">
+                      <span
+                        className={`tabular-nums rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          item.ratio >= 45
+                            ? "bg-[#F5A623]/15 text-[#F5A623]"
+                            : "bg-[#22E58B]/15 text-[#22E58B]"
+                        }`}
+                      >
+                        {item.ratio.toFixed(1)}×
+                      </span>
+                    </td>
+                    <td className="tabular-nums py-2.5 pr-3 text-right text-[#A1A1AA]">
                       {item.uniqueTracks}
                     </td>
                     <td className="tabular-nums py-2.5 pr-3 text-right text-[#A1A1AA]">
                       {item.totalPlays.toLocaleString()}
                     </td>
-                    <td className="tabular-nums py-2.5 pr-3 text-right text-[#A1A1AA]">
+                    <td className="tabular-nums py-2.5 text-right text-[#A1A1AA]">
                       {formatDurationCompact(item.totalMs)}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <span
-                        className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          item.ratio >= 45
-                            ? "bg-[#F5A623]/12 text-[#F5A623]"
-                            : "bg-[#22E58B]/12 text-[#22E58B]"
-                        }`}
-                      >
-                        {item.ratio.toFixed(1)}×
-                      </span>
                     </td>
                   </tr>
                 ))}
@@ -304,8 +306,9 @@ export function AlbumDiscoverySection({
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#22E58B]" />
               <div>
-                <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                   Discovery vs. Comfort Ratio
+                  <InfoTooltip text="Discovery is the very first time you ever played a song. Comfort is replaying a song you already knew." />
                 </h3>
                 <p className="text-xs text-[#71717A]">
                   True first-ever listens (across All Time) vs. comfort replays —{" "}
@@ -351,78 +354,88 @@ export function AlbumDiscoverySection({
               No discovery data available for this range.
             </div>
           ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={discSeries}
-                  margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="discMint" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#22E58B" stopOpacity={0.45} />
-                      <stop offset="95%" stopColor="#22E58B" stopOpacity={0.05} />
-                    </linearGradient>
-                    <linearGradient id="comfortSlate" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#A1A1AA" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#A1A1AA" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    stroke="rgba(255,255,255,0.05)"
-                    strokeDasharray="3 3"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "#71717A", fontSize: 10 }}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={24}
-                  />
-                  <YAxis
-                    domain={[0, 100]}
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fill: "#71717A", fontSize: 10 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload?.length) return null;
-                      const p = payload[0].payload as (typeof discSeries)[number];
-                      return (
-                        <div className="rounded-xl border border-white/[0.12] bg-[#16161A] px-3 py-2 text-xs shadow-xl">
-                          <div className="font-semibold text-[#FAFAFA]">
-                            {p.period}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium">
+                <span className="inline-flex items-center gap-1.5 text-[#22E58B]">
+                  <span className="h-2 w-2 rounded-full bg-[#22E58B]" />
+                  Discovery %
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#F5A623]">
+                  <span className="h-2 w-2 rounded-full bg-[#F5A623]" />
+                  Comfort %
+                </span>
+              </div>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={discSeries}
+                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="discMint" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#22E58B" stopOpacity={0.38} />
+                        <stop offset="95%" stopColor="#22E58B" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="comfortAmber" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#F5A623" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#F5A623" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.05)"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: "#71717A", fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={24}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tickFormatter={(v) => `${v}%`}
+                      tick={{ fill: "#71717A", fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const p = payload[0].payload as (typeof discSeries)[number];
+                        return (
+                          <div className="rounded-xl border border-white/[0.12] bg-[#16161A] px-3 py-2 text-xs shadow-xl">
+                            <div className="font-semibold text-[#FAFAFA]">
+                              {p.period}
+                            </div>
+                            <div className="tabular-nums mt-1 text-[#22E58B]">
+                              Discovery: {p.discoveryPct}% ({p.discoveryPlays})
+                            </div>
+                            <div className="tabular-nums text-[#F5A623]">
+                              Comfort: {p.comfortPct}% ({p.comfortPlays})
+                            </div>
                           </div>
-                          <div className="tabular-nums mt-1 text-[#22E58B]">
-                            Discovery: {p.discoveryPct}% ({p.discoveryPlays})
-                          </div>
-                          <div className="tabular-nums text-[#A1A1AA]">
-                            Comfort: {p.comfortPct}% ({p.comfortPlays})
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="discoveryPct"
-                    stackId="1"
-                    stroke="#22E58B"
-                    strokeWidth={2}
-                    fill="url(#discMint)"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="comfortPct"
-                    stackId="1"
-                    stroke="#71717A"
-                    strokeWidth={1.5}
-                    fill="url(#comfortSlate)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+                        );
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="discoveryPct"
+                      stroke="#22E58B"
+                      strokeWidth={2}
+                      fill="url(#discMint)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="comfortPct"
+                      stroke="#F5A623"
+                      strokeWidth={2}
+                      fill="url(#comfortAmber)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
         </SpotlightCard>
@@ -434,8 +447,9 @@ export function AlbumDiscoverySection({
           <div className="mb-4 flex items-center gap-2">
             <Compass className="h-4 w-4 text-[#22E58B]" />
             <div>
-              <h3 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+              <h3 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                 Weekly Artist Variety
+                <InfoTooltip text="How many different artists you listened to each week. Most Varied = widest mix; Most Focused = one artist dominated the week." />
               </h3>
               <p className="text-xs text-[#71717A]">
                 Unique artists heard per ISO week (weeks with 5+ plays)
@@ -454,7 +468,7 @@ export function AlbumDiscoverySection({
                   <div className="rounded-xl border border-[#22E58B]/25 bg-[#22E58B]/[0.05] p-4">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#22E58B]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Compass className="h-3.5 w-3.5" /> Most Eclectic Week
+                        <Compass className="h-3.5 w-3.5" /> Most Varied Week
                       </span>
                       <span className="tabular-nums text-right">
                         {formatIsoWeekLabel(weeklyVariety.mostEclectic.week, "long")}
@@ -474,7 +488,7 @@ export function AlbumDiscoverySection({
                   <div className="rounded-xl border border-[#F5A623]/25 bg-[#F5A623]/[0.05] p-4">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#F5A623]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5" /> Most Tunnel-Visioned
+                        <Target className="h-3.5 w-3.5" /> Most Focused Week
                       </span>
                       <span className="tabular-nums text-right">
                         {formatIsoWeekLabel(

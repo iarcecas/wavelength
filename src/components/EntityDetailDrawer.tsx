@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Area,
@@ -31,6 +31,7 @@ import type {
   EntityIndex,
   ExcludedTrackEntry,
   SelectedEntity,
+  SummarySlice,
 } from "@/types/summary";
 import type { AiLaunchRequest } from "@/lib/aiSchemas";
 import {
@@ -42,11 +43,14 @@ import {
   formatPercent,
 } from "@/lib/format";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { useArtwork } from "@/hooks/useArtwork";
 
 interface EntityDetailDrawerProps {
   selected: SelectedEntity | null;
   entityIndex: EntityIndex;
+  slice: SummarySlice;
+  selectedYear: string;
   onClose: () => void;
   onSelectEntity: (entity: SelectedEntity) => void;
   onLaunchAi: (request: AiLaunchRequest) => void;
@@ -57,6 +61,8 @@ interface EntityDetailDrawerProps {
 export function EntityDetailDrawer({
   selected,
   entityIndex,
+  slice,
+  selectedYear,
   onClose,
   onSelectEntity,
   onLaunchAi,
@@ -77,6 +83,22 @@ export function EntityDetailDrawer({
   const track =
     selected?.kind === "track" ? entityIndex.tracks[selected.key] : null;
   const isOpen = Boolean(selected && (artist || track));
+
+  const artistRank = useMemo(() => {
+    if (!artist) return null;
+    const topIdx = slice.topArtists.findIndex((a) => a.name === artist.name);
+    if (topIdx >= 0) return topIdx + 1;
+    if (selectedYear === "all") {
+      const sorted = Object.values(entityIndex.artists).sort(
+        (a, b) => b.totalMs - a.totalMs
+      );
+      const idx = sorted.findIndex((a) => a.name === artist.name);
+      if (idx >= 0) return idx + 1;
+    }
+    return null;
+  }, [artist, slice.topArtists, selectedYear, entityIndex.artists]);
+
+  const timelineLabel = selectedYear === "all" ? "All Time" : selectedYear;
 
   const { url: heroBgUrl } = useArtwork({
     variant: artist ? "artist" : "track",
@@ -136,15 +158,22 @@ export function EntityDetailDrawer({
                   eager
                 />
                 <div className="min-w-0">
-                  <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#22E58B]/25 bg-[#22E58B]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#22E58B]">
-                    {artist ? (
-                      <>
-                        <Mic2 className="h-3 w-3" /> Artist Telemetry
-                      </>
-                    ) : (
-                      <>
-                        <Disc3 className="h-3 w-3" /> Track Telemetry
-                      </>
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#22E58B]/25 bg-[#22E58B]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#22E58B]">
+                      {artist ? (
+                        <>
+                          <Mic2 className="h-3 w-3" /> Artist Telemetry
+                        </>
+                      ) : (
+                        <>
+                          <Disc3 className="h-3 w-3" /> Track Telemetry
+                        </>
+                      )}
+                    </div>
+                    {artist && artistRank && (
+                      <div className="tabular-nums inline-flex items-center rounded-full border border-[#22E58B]/35 bg-[#22E58B]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#22E58B]">
+                        #{artistRank} in {timelineLabel}
+                      </div>
                     )}
                   </div>
                   <h2 className="truncate text-xl font-bold tracking-tight text-[#FAFAFA]">
@@ -198,8 +227,9 @@ export function EntityDetailDrawer({
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/[0.07] bg-[#16161A] p-3.5">
-                  <div className="text-[11px] uppercase tracking-wider text-[#71717A]">
-                    Unique Days
+                  <div className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-[#71717A]">
+                    <span>Unique Days</span>
+                    <InfoTooltip text="How many different calendar days you played this at least once." />
                   </div>
                   <div className="tabular-nums mt-1 text-xl font-bold text-[#FAFAFA]">
                     {(artist?.uniqueDays ?? track?.uniqueDays ?? 0).toLocaleString()}
@@ -207,7 +237,9 @@ export function EntityDetailDrawer({
                 </div>
                 <div className="rounded-xl border border-white/[0.07] bg-[#16161A] p-3.5">
                   <div className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-[#71717A]">
-                    <SkipForward className="h-3 w-3 text-[#FF6B6B]" /> Skip Rate
+                    <SkipForward className="h-3 w-3 text-[#FF6B6B]" />
+                    <span>Skip Rate</span>
+                    <InfoTooltip text="Percent of times you skipped this instead of letting it finish." />
                   </div>
                   <div className="tabular-nums mt-1 text-xl font-bold text-[#FF6B6B]">
                     {formatPercent(artist?.skipRate ?? track?.skipRate ?? 0)}
@@ -249,6 +281,7 @@ export function EntityDetailDrawer({
                 <div className="flex items-center justify-between px-4 py-3 text-sm">
                   <span className="flex items-center gap-2 text-[#A1A1AA]">
                     <Shuffle className="h-3.5 w-3.5 text-[#71717A]" /> Shuffle Share
+                    <InfoTooltip text="How often this played while Shuffle mode was turned on." />
                   </span>
                   <span className="tabular-nums font-medium text-[#FAFAFA]">
                     {formatPercent(artist?.shuffleRate ?? track?.shuffleRate ?? 0, 0)}
@@ -266,6 +299,7 @@ export function EntityDetailDrawer({
                     <div className="rounded-lg border border-white/[0.06] bg-[#111114] px-3 py-2">
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#71717A]">
                         <Repeat className="h-3 w-3 text-[#22E58B]" /> Run It Back
+                        <InfoTooltip text="Times you played this song twice in a row or hit the Back button to restart it." />
                       </div>
                       <div className="tabular-nums mt-0.5 text-sm font-bold text-[#FAFAFA]">
                         {track.runItBackCount}×
@@ -274,6 +308,7 @@ export function EntityDetailDrawer({
                     <div className="rounded-lg border border-white/[0.06] bg-[#111114] px-3 py-2">
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#71717A]">
                         <MousePointerClick className="h-3 w-3 text-[#22E58B]" /> On-Demand
+                        <InfoTooltip text="How often you tapped this song yourself instead of autoplay playing it next." />
                       </div>
                       <div className="tabular-nums mt-0.5 text-sm font-bold text-[#FAFAFA]">
                         {formatPercent(track.onDemandPct, 0)}
@@ -289,7 +324,13 @@ export function EntityDetailDrawer({
                     return (
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[10px] text-[#71717A]">
-                          <span>Skip Timing ({tot})</span>
+                          <span className="inline-flex items-center gap-1">
+                            Skip Timing ({tot})
+                            <InfoTooltip
+                              title="When you skipped this song"
+                              text="Red: under 10s (instant skip) · Amber: 10s–90s (bailed early) · Green: 90s+ (skipped the ending)."
+                            />
+                          </span>
                           <span className="tabular-nums">
                             <span className="text-[#FF6B6B]">{st.instant}</span> /{" "}
                             <span className="text-[#F5A623]">{st.mid}</span> /{" "}
@@ -385,6 +426,10 @@ export function EntityDetailDrawer({
                     <div className="rounded-lg border border-white/[0.06] bg-[#111114] px-3 py-2">
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#71717A]">
                         <Library className="h-3 w-3 text-[#22E58B]" /> Depth Ratio
+                        <InfoTooltip
+                          title="Discography Depth"
+                          text="Unique songs heard and average plays per song. Lower means you explore lots of their catalog; higher means you loop a few favorites."
+                        />
                       </div>
                       <div className="tabular-nums mt-0.5 text-sm font-bold text-[#FAFAFA]">
                         {artist.uniqueTracksMerged} trk ·{" "}
@@ -397,6 +442,7 @@ export function EntityDetailDrawer({
                     <div className="rounded-lg border border-white/[0.06] bg-[#111114] px-3 py-2">
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#71717A]">
                         <MousePointerClick className="h-3 w-3 text-[#22E58B]" /> On-Demand
+                        <InfoTooltip text="How often you tapped their songs directly instead of letting autoplay or a queue play them." />
                       </div>
                       <div className="tabular-nums mt-0.5 text-sm font-bold text-[#FAFAFA]">
                         {formatPercent(artist.onDemandPct, 0)}
@@ -411,7 +457,13 @@ export function EntityDetailDrawer({
                     return (
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[10px] text-[#71717A]">
-                          <span>Skip Timing ({tot})</span>
+                          <span className="inline-flex items-center gap-1">
+                            Skip Timing ({tot})
+                            <InfoTooltip
+                              title="When you skipped this song"
+                              text="Red: under 10s (instant skip) · Amber: 10s–90s (bailed early) · Green: 90s+ (skipped the ending)."
+                            />
+                          </span>
                           <span className="tabular-nums">
                             <span className="text-[#FF6B6B]">{st.instant}</span> /{" "}
                             <span className="text-[#F5A623]">{st.mid}</span> /{" "}

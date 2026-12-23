@@ -3,7 +3,8 @@ import type { StoredJsonFile } from "@/types/spotify";
 import type { ExcludedTrackEntry, UserListeningSummaryV1 } from "@/types/summary";
 import { clearArtworkCache } from "@/lib/artworkCache";
 
-const SUMMARY_KEY_V2 = "spotify-history-summary-v2";
+const SUMMARY_KEY_V3 = "spotify-history-summary-v3";
+const LEGACY_SUMMARY_KEY_V2 = "spotify-history-summary-v2";
 const LEGACY_SUMMARY_KEY_V1 = "spotify-history-summary-v1";
 const LEGACY_EVENTS_KEY = "spotify-sanitized-events-v1";
 const FILES_KEY = "spotify-sanitized-files-v1";
@@ -11,7 +12,8 @@ const AI_CACHE_PREFIX = "spotify-ai-cache-v1:";
 
 export async function saveSummary(summary: UserListeningSummaryV1): Promise<void> {
   try {
-    await set(SUMMARY_KEY_V2, summary);
+    await set(SUMMARY_KEY_V3, summary);
+    await del(LEGACY_SUMMARY_KEY_V2);
     await del(LEGACY_SUMMARY_KEY_V1);
   } catch (err) {
     console.warn("Failed to persist summary to IndexedDB:", err);
@@ -32,18 +34,34 @@ export interface LoadSummaryResult {
 
 export async function loadSummary(): Promise<LoadSummaryResult> {
   try {
-    const v2 = await get<UserListeningSummaryV1>(SUMMARY_KEY_V2);
+    const v3 = await get<UserListeningSummaryV1>(SUMMARY_KEY_V3);
     if (
-      v2 &&
-      v2.schemaVersion === 2 &&
-      v2.slices?.valid30s?.all?.deepCuts &&
-      v2.attentionSpan &&
-      v2.wrappedBlindSpot
+      v3 &&
+      v3.schemaVersion === 3 &&
+      v3.slices?.valid30s?.all?.deepCuts?.travelEras?.allCountrySpans &&
+      v3.attentionSpan &&
+      v3.wrappedBlindSpot
     ) {
-      return { summary: v2, legacyMeta: null };
+      return { summary: v3, legacyMeta: null };
     }
 
-    // Detect legacy v1 payload cleanly without crashing on missing deepCuts
+    // Detect legacy v2 or v1 payload cleanly and auto-upgrade from cached files
+    const v2 = await get<Record<string, unknown>>(LEGACY_SUMMARY_KEY_V2);
+    if (v2 && v2.schemaVersion === 2) {
+      const legacyMeta: LegacySummaryMeta = {
+        sourceName:
+          typeof v2.sourceName === "string" ? v2.sourceName : "Previous Export",
+        isDemo: v2.isDemo === true,
+        excludedTracks: Array.isArray(v2.excludedTracks)
+          ? (v2.excludedTracks as ExcludedTrackEntry[])
+          : [],
+        excludedArtists: Array.isArray(v2.excludedArtists)
+          ? (v2.excludedArtists as string[])
+          : [],
+      };
+      return { summary: null, legacyMeta };
+    }
+
     const v1 = await get<Record<string, unknown>>(LEGACY_SUMMARY_KEY_V1);
     if (v1 && v1.schemaVersion === 1) {
       const legacyMeta: LegacySummaryMeta = {
@@ -110,7 +128,8 @@ export function clearAiCache(): void {
 
 export async function clearSummary(): Promise<void> {
   try {
-    await del(SUMMARY_KEY_V2);
+    await del(SUMMARY_KEY_V3);
+    await del(LEGACY_SUMMARY_KEY_V2);
     await del(LEGACY_SUMMARY_KEY_V1);
     await del(FILES_KEY);
     await del(LEGACY_EVENTS_KEY);

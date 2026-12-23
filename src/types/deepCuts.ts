@@ -128,6 +128,8 @@ export interface TravelEraItem {
 export interface TravelErasStats {
   homeCountryCode: string | null;
   homeCountryName: string | null;
+  availableCountries: Array<{ code: string; name: string; totalMs: number }>;
+  allCountrySpans: TravelEraItem[];
   trips: TravelEraItem[];
 }
 

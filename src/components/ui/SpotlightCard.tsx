@@ -65,14 +65,14 @@ export function SpotlightCard({
           className="absolute -inset-px rounded-2xl transition-opacity duration-300"
           style={{
             opacity: "var(--spot-opacity)",
-            background: `radial-gradient(280px circle at var(--mx) var(--my), rgba(${rgb}, 0.14), transparent 65%)`,
+            background: `radial-gradient(280px circle at var(--mx) var(--my), rgba(${rgb}, 0.045), transparent 65%)`,
           }}
         />
         <div
           className="absolute inset-0 rounded-2xl transition-opacity duration-300"
           style={{
             opacity: "var(--spot-opacity)",
-            background: `radial-gradient(180px circle at var(--mx) var(--my), rgba(${rgb}, 0.06), transparent 60%)`,
+            background: `radial-gradient(180px circle at var(--mx) var(--my), rgba(${rgb}, 0.02), transparent 60%)`,
           }}
         />
       </div>

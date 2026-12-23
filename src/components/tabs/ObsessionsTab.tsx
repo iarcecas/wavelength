@@ -13,6 +13,7 @@ import {
 import type { SelectedEntity, SummarySlice } from "@/types/summary";
 import { RevealSection } from "@/components/ui/RevealSection";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { formatDateShort, formatDurationCompact } from "@/lib/format";
 
@@ -120,6 +121,7 @@ export function ObsessionsTab({ slice, onSelectEntity }: ObsessionsTabProps) {
                 <h2 className="text-base font-bold tracking-tight text-[#FAFAFA]">
                   True Loyalty Score
                 </h2>
+                <InfoTooltip text="Ranks artists and songs by how many different calendar days you came back to them, rather than one-day binges." />
               </div>
               <p className="mt-0.5 text-xs text-[#71717A]">
                 Ranked by unique calendar days played, not raw stream spikes
@@ -156,7 +158,10 @@ export function ObsessionsTab({ slice, onSelectEntity }: ObsessionsTabProps) {
                   </th>
                   <th className="py-2.5 pr-3 text-right font-medium">Plays</th>
                   <th className="py-2.5 text-right font-medium">
-                    Plays / Day
+                    <span className="inline-flex items-center justify-end gap-1">
+                      Plays / Day
+                      <InfoTooltip text="Average plays on days you listened. Close to 1× means a steady favorite; 2×+ means you tend to binge it in bursts." />
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -303,8 +308,9 @@ export function ObsessionsTab({ slice, onSelectEntity }: ObsessionsTabProps) {
               <div className="flex items-center gap-2">
                 <Archive className="h-4 w-4 text-[#F5A623]" />
                 <div>
-                  <h2 className="text-base font-bold tracking-tight text-[#FAFAFA]">
+                  <h2 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[#FAFAFA]">
                     Buried Treasure
+                    <InfoTooltip text="Songs or artists you played heavily in earlier years (10+ plays or 60+ min) that barely showed up in the last 12 months." />
                   </h2>
                   <p className="text-xs text-[#71717A]">
                     Heavy past favorites quiet over the last 12 months

@@ -171,7 +171,24 @@ export default function HomePage() {
       worker.terminate();
     };
 
-    worker.postMessage({ type: "parse", files });
+    let savedGapMinutes: number | undefined;
+    try {
+      const raw = window.localStorage.getItem("wavelength-session-gap-min");
+      if (raw) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 180) {
+          savedGapMinutes = Math.round(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    worker.postMessage({
+      type: "parse",
+      files,
+      sessionGapMinutes: savedGapMinutes,
+    });
   }, []);
 
   const handleStartDemo = useCallback(async () => {
@@ -205,8 +222,13 @@ export default function HomePage() {
       currentSummary: UserListeningSummaryV1,
       nextExcludedTracks: ExcludedTrackEntry[],
       nextExcludedArtists: string[],
-      didRetryDemo = false
+      didRetryDemo = false,
+      sessionGapMinutes?: number
     ): Promise<boolean> => {
+      const effectiveGapMinutes =
+        sessionGapMinutes ??
+        currentSummary.slices.valid30s.all.deepCuts.sessions.thresholdMinutes ??
+        15;
       return new Promise((resolve) => {
         workerRef.current?.terminate();
         setIsRecomputing(true);
@@ -241,7 +263,8 @@ export default function HomePage() {
                 currentSummary,
                 nextExcludedTracks,
                 nextExcludedArtists,
-                true
+                true,
+                effectiveGapMinutes
               );
               resolve(ok);
               return;
@@ -274,6 +297,7 @@ export default function HomePage() {
           excludedArtists: nextExcludedArtists,
           sourceName: currentSummary.sourceName,
           isDemo: currentSummary.isDemo,
+          sessionGapMinutes: effectiveGapMinutes,
         });
       });
     },
@@ -351,6 +375,29 @@ export default function HomePage() {
     ): Promise<boolean> => {
       if (!summary) return false;
       return recomputeWithExcluded(summary, nextTracks, nextArtists);
+    },
+    [summary, recomputeWithExcluded]
+  );
+
+  const handleChangeSessionGap = useCallback(
+    async (minutes: number): Promise<boolean> => {
+      if (!summary) return false;
+      const clamped = Math.min(180, Math.max(1, Math.round(minutes)));
+      try {
+        window.localStorage.setItem(
+          "wavelength-session-gap-min",
+          String(clamped)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return recomputeWithExcluded(
+        summary,
+        summary.excludedTracks ?? [],
+        summary.excludedArtists ?? [],
+        false,
+        clamped
+      );
     },
     [summary, recomputeWithExcluded]
   );
@@ -453,6 +500,7 @@ export default function HomePage() {
       onRestoreArtist={handleRestoreArtist}
       onRestoreAllTracks={handleRestoreAllTracks}
       onApplyExclusions={handleApplyExclusions}
+      onChangeSessionGap={handleChangeSessionGap}
       onExportCleanedZip={handleExportCleanedZip}
       onQuickReupload={handleFilesSelected}
       onUploadNew={handleUploadNew}

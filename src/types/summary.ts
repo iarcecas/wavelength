@@ -317,7 +317,7 @@ export interface ExcludedTrackEntry {
 }
 
 export interface UserListeningSummaryV1 {
-  schemaVersion: 2;
+  schemaVersion: 3;
   generatedAt: string;
   isDemo: boolean;
   sourceName: string;

@@ -28,6 +28,7 @@ import type {
 } from "@/types/summary";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Artwork } from "@/components/ui/Artwork";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { RevealSection } from "@/components/ui/RevealSection";
 import {
@@ -100,7 +101,10 @@ export function OverviewTab({
 
           <SpotlightCard className="p-5">
             <div className="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
-              <span>Library Breadth</span>
+              <span className="inline-flex items-center gap-1.5">
+                Library Breadth
+                <InfoTooltip text="How many different artists, songs, and albums you listened to in this time range." />
+              </span>
               <Headphones className="h-4 w-4 text-[#22E58B]" />
             </div>
             <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#FAFAFA]">
@@ -117,7 +121,10 @@ export function OverviewTab({
 
           <SpotlightCard accent="amber" className="p-5">
             <div className="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
-              <span>Longest Streak</span>
+              <span className="inline-flex items-center gap-1.5">
+                Longest Streak
+                <InfoTooltip text="Your longest stretch of days in a row where you played at least one song every day." />
+              </span>
               <Flame className="h-4 w-4 text-[#F5A623]" />
             </div>
             <div className="mt-3 text-3xl font-extrabold tracking-tight text-[#FAFAFA]">
